@@ -220,9 +220,22 @@ ip dhcp pool VLAN20
 
 > **2960 LAN Base não suporta `arp access-list`** → usar binding estático na tabela DHCP Snooping.
 
+> ⚠️ **PRÉ-REQUISITO:** Configure IP estático no **Server0** *antes* de prosseguir (passo abaixo). O MAC só aparece na tabela após tráfego.
+
+### Server0 — IP Estático (configure AGORA, antes do 6.1)
+> Desktop > IP Configuration > **Static**
+| Campo | Valor |
+|-------|-------|
+| IP Address | `192.168.10.198` |
+| Subnet Mask | `255.255.255.248` |
+| Default Gateway | `192.168.10.193` |
+| DNS Server | `192.168.10.198` |
+
+> Depois: Server0 → Command Prompt → `ping 192.168.10.193` (deve responder)
+
 ### 6.1 Descobrir MAC do Server0
 ```cisco
-! No Server0: ping 192.168.10.193
+! No Server0: ping 192.168.10.193 (já feito acima)
 ! No Switch0:
 show mac address-table interface FastEthernet 0/2
 ! Anote o MAC (ex: 0001.64aa.bbbb)
@@ -280,7 +293,7 @@ show ip arp inspection statistics
 
 ## 7. Server0 — AAA/RADIUS + DNS
 
-**IP Estático:** 192.168.10.198/29, GW 192.168.10.193, DNS 192.168.10.198
+> ✅ **IP Estático já configurado no passo 6** (pré-requisito para binding estático)
 
 **DNS:** A Record `cinel.local` → 192.168.10.198
 
@@ -382,9 +395,12 @@ write memory
 ## Apêndice — Binding Estático (Referência)
 
 ```cisco
+! 0. PRÉ-REQUISITO: IP estático no Server0 (Desktop > IP Config > Static)
+!     IP 192.168.10.198/29, GW 192.168.10.193, DNS 192.168.10.198
+!     Server0 → ping 192.168.10.193
+
 ! 1. MAC do Server0
 Switch0# show mac address-table interface FastEthernet 0/2
-! Se vazio: Server0 → ping 192.168.10.193
 
 ! 2. Binding estático
 Switch0(config)# ip dhcp snooping binding <MAC> vlan 30 192.168.10.198 interface FastEthernet 0/2 expiry infinite
