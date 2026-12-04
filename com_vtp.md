@@ -4,15 +4,15 @@
 
 1. [Topologia e Endereçamento](#1-topologia-e-endereçamento)
 2. [Passo a Passo no Cisco IOS](#2-passo-a-passo-no-cisco-ios)
-   - [Tópico 1 — Criar VLANs e VTP](#-tópico-1--criar-vlans-e-vtp)
-   - [Tópico 2 — Portas de acesso, trunk e VLAN nativa](#-tópico-2--portas-de-acesso-trunk-e-vlan-nativa)
-   - [Tópico 3 — Router-on-a-Stick e DHCP-Relay](#-tópico-3--router-on-a-stick-e-dhcp-relay)
-   - [Tópico 4 — Configuração do DHCP e Pools](#-tópico-4--configuração-do-server-dhcp-e-pools)
-   - [Tópico 5 — VLAN 999 e SSH](#-tópico-5--vlan-999-e-ssh)
-   - [Tópico 6 — PC na Fa0/10 com VLAN 999 e Porta do Server-DHCP](#-tópico-6--pc-na-fa010-com-vlan-999-e-porta-server-dhcp)
-   - [Tópico 7 — Fechar portas](#-tópico-7--fechar-portas)
+   - [Tópico 1 — Configurar Trunks (Passo a Passo)](#-tópico-1--configurar-trunks-passo-a-passo)
+   - [Tópico 2 — Configurar VTP (Distribuição Automática de VLANs)](#-tópico-2--configurar-vtp-distribuição-automática-de-vlans)
+   - [Tópico 3 — Portas de Acesso (PCs, Server-DHCP, PC-Gestao)](#-tópico-3--portas-de-acesso-pcs-server-dhcp-pc-gestao)
+   - [Tópico 4 — Router-on-a-Stick e DHCP-Relay](#-tópico-4--router-on-a-stick-e-dhcp-relay)
+   - [Tópico 5 — Configuração do Server DHCP e Pools](#-tópico-5--configuração-do-server-dhcp-e-pools)
+   - [Tópico 6 — VLAN 40 (Gestão) e SSH](#-tópico-6--vlan-40-gestão-e-ssh)
+   - [Tópico 7 — Fechar Portas Não Utilizadas](#-tópico-7--fechar-portas-não-utilizadas)
    - [Testar SSH](#-testar-o-acesso-ssh)
-3. [Checklist rápido](#4-checklist-rápido)
+3. [Checklist rápido](#3-checklist-rápido)
 
 ---
 
@@ -26,9 +26,9 @@
 | `Switch1` | Switch de acesso — liga PC0, PC1, PC2 |
 | `Switch2` | Switch de acesso — liga PC3, PC4, PC5 |
 | `Router0` | Router-on-a-Stick — faz o routing inter-VLAN |
-| `Server-DHCP` | Servidor DHCP na VLAN 10 para todas sub-redes |
-| `PC-Gestao` | PC de gestão na VLAN 999 |
-| `PC0`–`PC5` | Terminais dos utilizadores |
+| `Server-DHCP` | Servidor DHCP na **VLAN 10** (`192.168.10.254`) para todas as sub-redes |
+| `PC-Gestao` | PC de gestão na **VLAN 40** (rede de gestão = VLAN nativa) |
+| `PC0`–`PC5` | Terminais dos utilizadores (todos por DHCP) |
 
 ### » Diagrama
 
@@ -44,10 +44,10 @@
               /[trunk]         |[trunk]            \[acesso]            \[acesso]
              /                 |                    \                    \
         (Fa0/24)             (Fa0/24)               (Fa0)                (Fa0)
-      [ Switch1 ]           [ Switch2 ]           [ Server-DHCP ]     [ Pc-Gestao ] 
-   Fa0/1: PC0 (V10)       Fa0/1: PC3 (V30)
+      [ Switch1 ]           [ Switch2 ]           [ Server-DHCP ]     [ PC-Gestao ] 
+   Fa0/1: PC0 (V10)       Fa0/1: PC3 (V10)
    Fa0/2: PC1 (V20)       Fa0/2: PC4 (V20)
-   Fa0/3: PC2 (V30)       Fa0/3: PC5 (V10)
+   Fa0/3: PC2 (V30)       Fa0/3: PC5 (V30)
 ```
 
 > 📌 Todos os links trunk (Router0↔Switch0, Switch0↔Switch1, Switch0↔Switch2) usam a **VLAN 40 como VLAN nativa** (tráfego sem tag 802.1Q).
@@ -59,76 +59,193 @@
 | `10` | Estudantes | `192.168.10.0` | `/24` | `192.168.10.1` |
 | `20` | Professores | `192.168.20.0` | `/24` | `192.168.20.1` |
 | `30` | Direcao | `192.168.30.0` | `/24` | `192.168.30.1` |
-| `40` | Native | `192.168.40.0` | `/24` | `192.168.40.1` *(sub-interface nativa)* |
-| `999` | Gestao | `10.99.99.0` | `/24` | `10.99.99.254` |
+| `40` | Native / Gestão | `192.168.40.0` | `/24` | `192.168.40.1` *(sub-interface nativa)* |
 
-> 📌 **Nota (VLAN 40):** a VLAN 40 é a **VLAN nativa** dos trunks. Não tem PCs nem pool DHCP; existe apenas para transportar tráfego sem tag (ex.: CDP/STP). No `Router0` a sub-interface `Gi0/0.40` é criada com `encapsulation dot1Q 40 native`. A VLAN 1 deixa de ser usada como nativa (boa prática de segurança).
+> 📌 **Nota (VLAN 40):** a VLAN 40 é a **VLAN nativa** dos trunks **e** a **VLAN de gestão** (SVIs dos switches + PC-Gestao). Não tem PCs de utilizador nem pool DHCP. No `Router0` a sub-interface `Gi0/0.40` é criada com `encapsulation dot1Q 40 native`. A VLAN 1 deixa de ser usada como nativa (boa prática de segurança).
 
-### » Endereços IP dos PCs
+### » Endereços IP dos equipamentos
 
-| PC | VLAN | Método | Endereço IP | Máscara | Gateway |
+| Equipamento | VLAN | Método | Endereço IP | Máscara | Gateway |
 |---|:---:|---|---|:---|---|
 | `PC0` | 10 | `DHCP` | `192.168.10.x` | `/24` | `192.168.10.1` |
-| `PC5` | 10 | `DHCP`  | `192.168.10.x` | `/24` | `192.168.10.1` |
-| `PC1` | 20 | `DHCP`  | `192.168.20.x` | `/24` | `192.168.20.1` |
-| `PC4` | 20 | `DHCP`  | `192.168.20.x` | `/24` | `192.168.20.1` |
+| `PC5` | 10 | `DHCP` | `192.168.10.x` | `/24` | `192.168.10.1` |
+| `PC1` | 20 | `DHCP` | `192.168.20.x` | `/24` | `192.168.20.1` |
+| `PC4` | 20 | `DHCP` | `192.168.20.x` | `/24` | `192.168.20.1` |
 | `PC2` | 30 | `DHCP` | `192.168.30.x` | `/24` | `192.168.30.1` |
-| `PC3` | 30 | `DHCP`  | `192.168.30.x` | `/24` | `192.168.30.1` |
-| `Server-DHCP` | `10` | `Estático`  | `192.168.10.254` | `/24` | `192.168.10.1` |
-| `PC-Gestao` | `999` | `Estático` | `10.99.99.10` | `/24` | `10.99.99.254` |
+| `PC3` | 30 | `DHCP` | `192.168.30.x` | `/24` | `192.168.30.1` |
+| `Server-DHCP` | `10` | `Estático` | `192.168.10.254` | `/24` | `192.168.10.1` |
+| `PC-Gestao` | `40` | `Estático` | `192.168.40.10` | `/24` | `192.168.40.1` |
+| SVI `Switch0` | `40` | `Estático` | `192.168.40.2` | `/24` | `192.168.40.1` |
+| SVI `Switch1` | `40` | `Estático` | `192.168.40.3` | `/24` | `192.168.40.1` |
+| SVI `Switch2` | `40` | `Estático` | `192.168.40.4` | `/24` | `192.168.40.1` |
 
 ---
 
 # 2. Passo a Passo no Cisco IOS
 
-## » Tópico 1 — Criar VLANs e VTP
+## » Tópico 1 — Configurar Trunks (Passo a Passo)
 
+> **Por que primeiro o Trunk?**  
+> O VTP **só propaga VLANs através de links trunk ativos**. Se configurares o VTP antes dos trunks, as VLANs não serão distribuídas aos clientes. A ordem correta é:
+> 1. Configurar interfaces trunk em **todos** os switches
+> 2. Configurar VTP Server no Switch0
+> 3. Criar VLANs no Switch0 (só aqui)
+> 4. Configurar VTP Clients no Switch1 e Switch2
 
-### Opção A: Distribuição Automática via VTP
+---
 
-> ⚠️ Atenção: Se optares por VTP, siga esta ordem:
+### 1.1 — Switch0 (Central) — Trunks para Router0, Switch1 e Switch2
 
-   - configurar primeiro os links **TRUNK** entre os switches
-         ---> [Configuração Trunk](#-tópico-2--portas-de-acesso-trunk-e-vlan-nativa)
-   - configurar o VTP Server (switch0, central)
-   - criar as vlans no switch central
-   - configurar o VTP Cliente (switch1 e switch2)
-  
-<details>
+Portas: **Fa0/1** (Router0), **Fa0/2** (Switch1), **Fa0/3** (Switch2)
 
-**1. Configurar o VTP Server (Switch0):**   
+```bash
+Switch0> enable
+Switch0# configure terminal
+Switch0(config)# interface range fastEthernet 0/1-3
+Switch0(config-if-range)# switchport mode trunk
+Switch0(config-if-range)# switchport trunk allowed vlan 10,20,30,40
+Switch0(config-if-range)# switchport trunk native vlan 40
+Switch0(config-if-range)# switchport nonegotiate
+Switch0(config-if-range)# no shutdown
+Switch0(config-if-range)# exit
+Switch0# write memory
 ```
+
+**Explicação de cada comando:**
+| Comando | Função |
+|---------|--------|
+| `switchport mode trunk` | Define a porta como trunk (802.1Q) — transporta múltiplas VLANs |
+| `switchport trunk allowed vlan 10,20,30,40` | Limita quais VLANs passam por este trunk (segurança) |
+| `switchport trunk native vlan 40` | Define a VLAN 40 como nativa (tráfego sem tag 802.1Q) |
+| `switchport nonegotiate` | Desativa DTP — evita negociação automática de trunk (segurança) |
+| `no shutdown` | Ativa a interface |
+
+> ⚠️ **Importante:** A VLAN 40 **já deve existir** no switch antes de ser definida como nativa. Como as VLANs ainda não foram criadas (virão no Tópico 2 via VTP), o comando `switchport trunk native vlan 40` dará um aviso, mas será aceito. Após criar a VLAN 40 no Switch0 (via VTP Server), o aviso desaparece.
+
+---
+
+### 1.2 — Switch1 (Acesso) — Trunk para Switch0
+
+Porta: **Fa0/24** (liga ao Switch0)
+
+```bash
+Switch1> enable
+Switch1# configure terminal
+Switch1(config)# interface fastEthernet 0/24
+Switch1(config-if)# switchport mode trunk
+Switch1(config-if)# switchport trunk allowed vlan 10,20,30,40
+Switch1(config-if)# switchport trunk native vlan 40
+Switch1(config-if)# switchport nonegotiate
+Switch1(config-if)# no shutdown
+Switch1(config-if)# exit
+Switch1# write memory
+```
+
+---
+
+### 1.3 — Switch2 (Acesso) — Trunk para Switch0
+
+Porta: **Fa0/24** (liga ao Switch0)
+
+```bash
+Switch2> enable
+Switch2# configure terminal
+Switch2(config)# interface fastEthernet 0/24
+Switch2(config-if)# switchport mode trunk
+Switch2(config-if)# switchport trunk allowed vlan 10,20,30,40
+Switch2(config-if)# switchport trunk native vlan 40
+Switch2(config-if)# switchport nonegotiate
+Switch2(config-if)# no shutdown
+Switch2(config-if)# exit
+Switch2# write memory
+```
+
+---
+
+### 1.4 — Verificar Trunks
+
+Em **cada switch**, execute:
+
+```bash
+show interfaces trunk
+```
+
+**Resultado esperado:**
+
+| Switch | Porta | Mode | Encapsulation | Status | Native vlan | VLANs allowed and active |
+|--------|-------|------|---------------|--------|-------------|--------------------------|
+| Switch0 | Fa0/1 | on | 802.1q | trunking | 40 | 10,20,30,40 |
+| Switch0 | Fa0/2 | on | 802.1q | trunking | 40 | 10,20,30,40 |
+| Switch0 | Fa0/3 | on | 802.1q | trunking | 40 | 10,20,30,40 |
+| Switch1 | Fa0/24 | on | 802.1q | trunking | 40 | 10,20,30,40 |
+| Switch2 | Fa0/24 | on | 802.1q | trunking | 40 | 10,20,30,40 |
+
+> ✅ **Native vlan = 40** em todas as portas trunk — sem *native VLAN mismatch*.
+
+---
+
+## » Tópico 2 — Configurar VTP (Distribuição Automática de VLANs)
+
+> Com os trunks ativos, o VTP pode propagar as VLANs do Server para os Clients.
+
+---
+
+### 2.1 — VTP Server (Switch0 — Central)
+
+```bash
 Switch0> enable
 Switch0# configure terminal
 Switch0(config)# vtp mode server
 Switch0(config)# vtp domain cinel-domain
 Switch0(config)# vtp password cinel
+Switch0(config)# exit
+Switch0# write memory
 ```
 
-> **Criar todas as VLANS, apenas no `Switch0`**
+**O que cada comando faz:**
+| Comando | Função |
+|---------|--------|
+| `vtp mode server` | Define o switch como servidor VTP — pode criar/editar/apagar VLANs |
+| `vtp domain cinel-domain` | Nome do domínio VTP — **deve ser idêntico** em todos os switches |
+| `vtp password cinel` | Senha do domínio — **deve ser idêntica** em todos os switches (criptografada no MD5) |
+
+---
+
+### 2.2 — Criar VLANs Apenas no Switch0 (VTP Server)
+
+> As VLANs criadas aqui serão **automaticamente propagadas** ao Switch1 e Switch2 via VTP.
 
 ```bash
-enable
-configure terminal
-vlan 10
- name Estudantes
-vlan 20
- name Professores
-vlan 30
- name Direcao
-vlan 40
- name Native
-vlan 999
- name Gestao
-vlan 99
- name Portas_Inativas
-exit
-write memory
+Switch0> enable
+Switch0# configure terminal
+Switch0(config)# vlan 10
+Switch0(config-vlan)# name Estudantes
+Switch0(config-vlan)# exit
+Switch0(config)# vlan 20
+Switch0(config-vlan)# name Professores
+Switch0(config-vlan)# exit
+Switch0(config)# vlan 30
+Switch0(config-vlan)# name Direcao
+Switch0(config-vlan)# exit
+Switch0(config)# vlan 40
+Switch0(config-vlan)# name Native
+Switch0(config-vlan)# exit
+Switch0(config)# vlan 99
+Switch0(config-vlan)# name Portas_Inativas
+Switch0(config-vlan)# exit
+Switch0(config)# exit
+Switch0# write memory
 ```
 
-**2. Configurar os VTP Clients (Switch1 e Switch2):**
+> ✅ **Vantagem do VTP:** Crias as VLANs **uma única vez** no Server; os Clients recebem-nas automaticamente.
 
-```
+---
+
+### 2.3 — VTP Clients (Switch1 e Switch2)
+
+> Executa **idêntico** em ambos os switches de acesso.
+
+```bash
 Switch1> enable
 Switch1# configure terminal
 Switch1(config)# vtp domain cinel-domain
@@ -138,97 +255,102 @@ Switch1(config)# exit
 Switch1# write memory
 ```
 
-
-### Confirmar funcionamento do VTP
-
-`show vtp status`
-`show vlan brief`
-
-</details>
-
-
-### Opção B: Criação Manual de VLANs
-
-Configurar em `Switch0`, `Switch1` e `Switch2`:
-
-```bash
-enable
-configure terminal
-vlan 10
- name Estudantes
-vlan 20
- name Professores
-vlan 30
- name Direcao
-vlan 40
- name Native
-vlan 999
- name Gestao
-vlan 99
- name Portas_Inativas
-exit
-write memory
-```
-
-**Teste:**
-```
-show vlan brief
-```
-
+| Comando | Função |
+|---------|--------|
+| `vtp mode client` | Define o switch como cliente — **não pode** criar/editar/apagar VLANs localmente; recebe do Server |
 
 ---
 
-## » Tópico 2 — Portas de acesso, trunk e VLAN nativa
+### 2.4 — Verificar VTP e VLANs Propagadas
 
-**Switch Central (Switch0)**
-
-Trunk para o Router0 (Fa0/1), Switch1 (Fa0/2) e Switch2 (Fa0/3), com **VLAN 40 como nativa**
-
-> ⚠️ A VLAN 40 tem de existir no switch (Tópico 1) e a VLAN nativa tem de ser **igual nas duas pontas** de cada trunk, caso contrário o STP/CDP reporta *native VLAN mismatch*.
+Em **cada switch** (Server e Clients):
 
 ```bash
-Switch0(config)# interface range fastEthernet 0/1-3
-Switch0(config-if-range)# switchport mode trunk
-Switch0(config-if-range)# switchport trunk allowed vlan 10,20,30,40,999
-Switch0(config-if-range)# switchport trunk native vlan 40
-Switch0(config-if-range)# switchport nonegotiate
-Switch0(config-if-range)# no shutdown
-Switch0(config-if-range)# exit
+show vtp status
+show vlan brief
+```
+
+**Pontos-chave no `show vtp status`:**
+- `VTP Version` : 2 (ou 3)
+- `Configuration Revision` : deve **aumentar** a cada mudança no Server
+- `Mode` : Server (Switch0) / Client (Switch1, Switch2)
+- `Domain Name` : `cinel-domain` (igual em todos)
+- `VTP Password` : `cinel` (igual em todos)
+
+**No `show vlan brief` (Switch1 e Switch2):**
+As VLANs 10, 20, 30, 40 e 99 devem aparecer **sem as teres criado manualmente** — vieram via VTP.
+
+---
+
+## » Tópico 3 — Portas de Acesso (PCs, Server-DHCP, PC-Gestao)
+
+> As VLANs já existem (criadas via VTP no Tópico 2). Agora associamos cada porta à sua VLAN.
+
+---
+
+### 3.1 — Switch0 (Central) — PC-Gestao e Server-DHCP
+
+| Porta | Dispositivo | VLAN |
+|-------|-------------|------|
+| Fa0/10 | PC-Gestao | 40 (Gestão / Nativa) |
+| Fa0/24 | Server-DHCP | 10 (Estudantes) |
+
+```bash
+Switch0> enable
+Switch0# configure terminal
+
+! PC-Gestao (VLAN 40)
+Switch0(config)# interface fastEthernet 0/10
+Switch0(config-if)# description PC-Gestao
+Switch0(config-if)# switchport mode access
+Switch0(config-if)# switchport access vlan 40
+Switch0(config-if)# no shutdown
+Switch0(config-if)# exit
+
+! Server-DHCP (VLAN 10)
+Switch0(config)# interface fastEthernet 0/24
+Switch0(config-if)# description Server-DHCP
+Switch0(config-if)# switchport mode access
+Switch0(config-if)# switchport access vlan 10
+Switch0(config-if)# no shutdown
+Switch0(config-if)# exit
+
+Switch0(config)# exit
 Switch0# write memory
 ```
 
+---
 
-**Switch de Acesso (SW-01)**
-<details>
+### 3.2 — Switch1 (Acesso) — PCs dos Utilizadores
 
-Trunk
+| Porta | PC | VLAN |
+|-------|----|------|
+| Fa0/1 | PC0 | 10 (Estudantes) |
+| Fa0/2 | PC1 | 20 (Professores) |
+| Fa0/3 | PC2 | 30 (Direcao) |
 
-```
-Switch1(config)# interface fastEthernet 0/24
-Switch1(config-if)# switchport mode trunk
-Switch1(config-if)# switchport trunk allowed vlan 10,20,30,40,999
-Switch1(config-if)# switchport trunk native vlan 40
-Switch1(config-if-range)# switchport nonegotiate
-Switch1(config-if)# no shutdown
-Switch1(config-if)# exit
-```
+> O trunk Fa0/24 já foi configurado no Tópico 1.
 
-**Portas de acesso aos PCs**
+```bash
+Switch1> enable
+Switch1# configure terminal
 
-```
 Switch1(config)# interface fastEthernet 0/1
+Switch1(config-if)# description PC0
 Switch1(config-if)# switchport mode access
 Switch1(config-if)# switchport access vlan 10
 Switch1(config-if)# no shutdown
 Switch1(config-if)# exit
 
 Switch1(config)# interface fastEthernet 0/2
+Switch1(config-if)# description PC1
 Switch1(config-if)# switchport mode access
 Switch1(config-if)# switchport access vlan 20
 Switch1(config-if)# no shutdown
 Switch1(config-if)# exit
 
 Switch1(config)# interface fastEthernet 0/3
+Switch1(config-if)# description PC2
 Switch1(config-if)# switchport mode access
 Switch1(config-if)# switchport access vlan 30
 Switch1(config-if)# no shutdown
@@ -237,64 +359,67 @@ Switch1(config-if)# exit
 Switch1(config)# exit
 Switch1# write memory
 ```
-</details>
 
+---
 
-**Switch de Acesso (SW-02)**
+### 3.3 — Switch2 (Acesso) — PCs dos Utilizadores
 
-<Details>
+| Porta | PC | VLAN |
+|-------|----|------|
+| Fa0/1 | PC3 | 10 (Estudantes) |
+| Fa0/2 | PC4 | 20 (Professores) |
+| Fa0/3 | PC5 | 30 (Direcao) |
 
-```
-Switch2(config)# interface fastEthernet 0/24
-Switch2(config-if)# switchport mode trunk
-Switch2(config-if)# switchport trunk allowed vlan 10,20,30,40,999
-Switch2(config-if)# switchport trunk native vlan 40
-Switch2(config-if-range)# switchport nonegotiate
-Switch2(config-if)# no shutdown
-Switch2(config-if)# exit
-```
+> O trunk Fa0/24 já foi configurado no Tópico 1.
 
-**Portas de acesso** aos PCs no Switch2
-```
+```bash
+Switch2> enable
+Switch2# configure terminal
+
 Switch2(config)# interface fastEthernet 0/1
+Switch2(config-if)# description PC3
 Switch2(config-if)# switchport mode access
 Switch2(config-if)# switchport access vlan 10
 Switch2(config-if)# no shutdown
 Switch2(config-if)# exit
 
 Switch2(config)# interface fastEthernet 0/2
+Switch2(config-if)# description PC4
 Switch2(config-if)# switchport mode access
 Switch2(config-if)# switchport access vlan 20
 Switch2(config-if)# no shutdown
 Switch2(config-if)# exit
 
 Switch2(config)# interface fastEthernet 0/3
+Switch2(config-if)# description PC5
 Switch2(config-if)# switchport mode access
 Switch2(config-if)# switchport access vlan 30
 Switch2(config-if)# no shutdown
 Switch2(config-if)# exit
-```
 
-```
 Switch2(config)# exit
 Switch2# write memory
 ```
 
-</Details>
+---
 
-**Confirmação de mudanças:**
+### 3.4 — Verificar Portas de Acesso
 
+Em **cada switch**:
+
+```bash
+show vlan brief
 ```
-show interfaces trunk
-```
 
-> ✅ Na coluna **Native vlan** deve aparecer `40` em todas as portas trunk (Fa0/1-3 no Switch0 e Fa0/24 no Switch1 e Switch2). A VLAN 40 deve constar em *VLANs allowed and active in management domain*.
+**Resultado esperado (exemplo Switch1):**
 
-<!--
-| Port | Mode | Encapsulation | Status | Nativa vlan |
-|:----:|:----:|:-------------:|:------:|:-----------:|
-| `fa0/2` | `on` | `802.1q` | `/trunking` | `1` |
--->
+| VLAN | Name | Status | Ports |
+|------|------|--------|-------|
+| 10 | Estudantes | active | Fa0/1 |
+| 20 | Professores | active | Fa0/2 |
+| 30 | Direcao | active | Fa0/3 |
+| 40 | Native | active | Fa0/24 |
+| 99 | Portas_Inativas | active | (portas fechadas) |
 
 ---
 
@@ -343,7 +468,7 @@ Router0(config-subif)# ip helper-address 192.168.10.254
 Router0(config-subif)# exit
 ```
 
-**VLAN 40 (Native) — sem DHCP Relay**
+**VLAN 40 (Native / Gestão) — sem DHCP Relay**
 ```bash
 Router0(config)# interface gigabitEthernet 0/0.40
 Router0(config-subif)# encapsulation dot1Q 40 native
@@ -355,18 +480,8 @@ Router0(config)# exit
 Router0# write memory
 ```
 
-**VLAN 999 (Gestão) — Criar presença do router na rede de gestão**
-```
-Router0(config)# interface gigabitEthernet 0/0.999
-Router0(config-subif)# encapsulation dot1Q 999
-Router0(config-subif)# ip address 10.99.99.254 255.255.255.0
-Router0(config-subif)# exit
-Router0(config)# exit
-Router0# write memory
-```
 
-
-> 📌 A palavra-chave `native` na sub-interface indica ao router que o tráfego da VLAN 40 circula **sem tag**, em coerência com `switchport trunk native vlan 40` nos switches. Não é necessário `ip helper-address`, pois não há PCs nesta VLAN.
+> 📌 A palavra-chave `native` na sub-interface indica ao router que o tráfego da VLAN 40 circula **sem tag**, em coerência com `switchport trunk native vlan 40` nos switches. Não é necessário `ip helper-address`, pois não há PCs de utilizador nesta VLAN.
 
 ---
 
@@ -389,61 +504,63 @@ Router0# write memory
 | VLAN 20 | 192.168.20.1 | 192.168.20.50 | 255.255.255.0 |
 | VLAN 30 | 192.168.30.1 | 192.168.30.50 | 255.255.255.0 |
 
+> A VLAN 40 **não tem pool** — não existe nela nenhum PC de utilizador.
+
 **ATRIBUIR IP AOS PCS**
 
 Em cada PC, [ 0 - 5 ]
-`Desktop - > IP Configuration`
+`Desktop -> IP Configuration`
 ativar `DHCP`
 
 
 
 ---
 
-## » Tópico 5 — VLAN 999 e SSH
+## » Tópico 5 — VLAN 40 (Gestão) e SSH
 
-> Se não utilizou VTP, configure a VLAN 999:
+> Se não utilizou VTP, configure a VLAN 40 em cada switch:
 ```bash
-Switch0(config)# vlan 999
-Switch0(config-vlan)# name Gestao
+Switch0(config)# vlan 40
+Switch0(config-vlan)# name Native
 Switch0(config-vlan)# exit
 ```
 
 **1. Endereçamento das interfaces virtuais (SVI) nos Switches:**
 
 ```
-Switch0(config)# interface vlan 999
-Switch0(config-if)# ip address 10.99.99.1 255.255.255.0
+Switch0(config)# interface vlan 40
+Switch0(config-if)# ip address 192.168.40.2 255.255.255.0
 Switch0(config-if)# no shutdown
 Switch0(config-if)# exit
-Switch0(config)# ip default-gateway 10.99.99.254
+Switch0(config)# ip default-gateway 192.168.40.1
 Switch0# write memory
 ```
 
-> Repetir em `Switch0`, `Switch1` e `Switch2`, mudando apenas o IP (pode acrescentar +1 ao ultimo digito).
-> Criar a VLAN 999 em cada switch, se necessário.
+> Repetir em `Switch0`, `Switch1` e `Switch2`, mudando apenas o IP (`.2`, `.3`, `.4`).
+> Criar a VLAN 40 em cada switch, se necessário.
 
 <details>
    
 ```
-Switch1(config)# interface vlan 999
-Switch1(config-if)# ip address 10.99.99.2 255.255.255.0
+Switch1(config)# interface vlan 40
+Switch1(config-if)# ip address 192.168.40.3 255.255.255.0
 Switch1(config-if)# no shutdown
 Switch1(config-if)# exit
-Switch1(config)# ip default-gateway 10.99.99.254
+Switch1(config)# ip default-gateway 192.168.40.1
 Switch1# write memory
 ```
 
 ```
-Switch2(config)# interface vlan 999
-Switch2(config-if)# ip address 10.99.99.3 255.255.255.0
+Switch2(config)# interface vlan 40
+Switch2(config-if)# ip address 192.168.40.4 255.255.255.0
 Switch2(config-if)# no shutdown
 Switch2(config-if)# exit
-Switch2(config)# ip default-gateway 10.99.99.254
+Switch2(config)# ip default-gateway 192.168.40.1
 Switch2# write memory
 ```
 </details>
 
-### SSH / TELNET (configurar no SW0 e no Router (no laboratório, configurar só no SW0. No cenário real, configurar em todos SW):
+### SSH / TELNET (configurar no SW0, SW1, SW2 e Router0):
 
 ```bash
 enable
@@ -454,6 +571,7 @@ configure terminal
 ip domain-name cinel.local
 crypto key generate rsa
 2048
+ip ssh version 2
 
 ! 2. Autenticação Local e Modo Privilegiado:
 
@@ -468,15 +586,16 @@ banner motd # Acesso restrito! #
 ! 4. Proteção da Porta de Consola:
 
 line console 0
- login local
+ password cisco
+ login
  exec-timeout 5 0
  logging synchronous
  exit
 
-! NOVO: Criar a ACL para permitir apenas a rede de gestão
-access-list 10 permit 10.99.99.0 0.0.0.255
+! 5. ACL: permitir apenas a rede de gestão (VLAN 40)
+access-list 10 permit 192.168.40.0 0.0.0.255
 
-! 5. Proteção das Linhas de Rede (SSH / Telnet):
+! 6. Proteção das Linhas de Rede (SSH / Telnet):
 
 line vty 0 4
  login local
@@ -516,15 +635,15 @@ Router# write memory
 
 ---
 
-## » Tópico 6 — PC na Fa0/10 com VLAN 999 e Porta Server-DHCP
+## » Tópico 6 — PC-Gestao na Fa0/10 (VLAN 40) e Server-DHCP na Fa0/24 (VLAN 10)
 
 # SW-0
 
-**Porta do PC-Gestao (VLAN 999)**
+**Porta do PC-Gestao (VLAN 40 — Gestão)**
 ```bash
 Switch0(config)# interface fastEthernet 0/10
 Switch0(config-if)# switchport mode access
-Switch0(config-if)# switchport access vlan 999
+Switch0(config-if)# switchport access vlan 40
 Switch0(config-if)# no shutdown
 Switch0(config-if)# exit
 ```
@@ -613,40 +732,42 @@ show ip interface brief
 
 ### — Testar o acesso SSH
 
-**Teste 1 — a partir do `PC-Gestao` (VLAN 999):**
+**Teste 1 — a partir do `PC-Gestao` (VLAN 40):**
 ```bash
-ssh -l admin 10.99.99.1
+ssh -l admin 192.168.40.2
 ```
 `password: cinel`
 
-> ✅ **Sucesso** — mesma VLAN 999 (propagada pelos trunks) que as SVIs de gestão.
+> ✅ **Sucesso** — mesma VLAN 40 (propagada pelos trunks) que as SVIs de gestão.
 
 **Teste 2 — a partir de um PC de outra VLAN (ex.: `PC0`, VLAN10):**
 ```bash
-ssh -l admin 10.99.99.1
+ssh -l admin 192.168.40.2
 ```
+> ❌ **Bloqueado** — ACL `access-class 10 in` permite apenas 192.168.40.0/24.
+
 
 
 ---
 
 # 3. Checklist rápido
 
-[ ] VLANs: VLANs 10, 20, 30, 40, 99 e 999 criadas em todos os switches.
+[ ] VLANs: VLANs 10, 20, 30, 40 e 99 criadas em todos os switches.
 
 [ ] Trunks: Links Fa0/1-3 no Switch0 e Fa0/24 nos switches de acesso configurados em modo trunk.
 
 [ ] VLAN Nativa: `switchport trunk native vlan 40` aplicado em todos os trunks (Fa0/1-3 no Switch0, Fa0/24 no Switch1 e Switch2) e confirmado com `show interfaces trunk`.
 
-[ ] Acesso: Portas dos utilizadores associadas às respetivas VLANs.
+[ ] Acesso: Portas dos utilizadores associadas às respetivas VLANs (PC0/PC3→V10, PC1/PC4→V20, PC2/PC5→V30).
 
 [ ] Router-on-a-Stick: Sub-interfaces Gi0/0.10, Gi0/0.20, Gi0/0.30 e Gi0/0.40 (`encapsulation dot1Q 40 native`) ativas no Router0.
 
-[ ] DHCP Relay: Comando ip helper-address 192.168.10.254 aplicado em Gi0/0.20 e Gi0/0.30.
+[ ] DHCP Relay: Comando `ip helper-address 192.168.10.254` aplicado em Gi0/0.20 e Gi0/0.30.
 
-[ ] Server-DHCP: IP fixo 192.168.10.254/24 definido e os 3 pools ativos.
+[ ] Server-DHCP: IP fixo `192.168.10.254/24` definido e os 3 pools ativos (VLAN 10, 20, 30).
 
 [ ] Endereçamento: Todos os PCs a obter IP e Gateway dinamicamente via DHCP.
 
-[ ] Gestão & SSH: SVIs VLAN 999 ativas nos switches e SSH funcional a partir do PC-Gestao.
+[ ] Gestão & SSH: SVIs VLAN 40 ativas nos switches (192.168.40.2/.3/.4) e SSH funcional a partir do PC-Gestao (192.168.40.10).
 
-[ ] Hardening: Passwords encriptadas, login local, banner e portas inativas na VLAN 99 com estado shutdown.
+[ ] Hardening: Passwords encriptadas, login local, banner, ACL de gestão (192.168.40.0/24) e portas inativas na VLAN 99 com estado shutdown.
