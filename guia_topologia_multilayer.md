@@ -1,53 +1,53 @@
-# Guia de Configuração — Switch Multilayer (3560), VLANs, Port-Security, AAA/802.1x, DNS e Roteamento (Cisco Packet Tracer)
+# Guia de Configuração — SWL3, VLSM, VTP, DHCP no Router, Segurança L2 (Snooping/DAI/Port-Security), SSH AAA e 802.1x
 
 ## Índice
 
-1. [Topologia e Endereçamento](#1-topologia-e-endereçamento)
+1. [Topologia e Planeamento VLSM](#1-topologia-e-planeamento-vlsm)
 2. [Passo a Passo no Cisco IOS](#2-passo-a-passo-no-cisco-ios)
-   - [Tópico 1 — Configurar VLANs em Todos os Switches](#-tópico-1--configurar-vlans-em-todos-os-switches)
-   - [Tópico 2 — Configurar Trunks e Portas de Acesso](#-tópico-2--configurar-trunks-e-portas-de-acesso)
-   - [Tópico 3 — Configurar Switch Multilayer 3560 (Roteamento Inter-VLAN + SVIs)](#-tópico-3--configurar-switch-multilayer-3560-roteamento-inter-vlan--svis)
-   - [Tópico 4 — Configurar Router0 (Gateway WAN /30)](#-tópico-4--configurar-router0-gateway-wan-30)
-   - [Tópico 5 — Port-Security (Por PC / Modo Específico)](#-tópico-5--port-security-por-pc--modo-específico)
-   - [Tópico 6 — Server0: AAA, 802.1x e DNS (cinel.local)](#-tópico-6--server0-aaa-8021x-e-dns-cinellocal)
-   - [Tópico 7 — Configurar 802.1x nos Switches de Acesso (Supplicants)](#-tópico-7--configurar-8021x-nos-switches-de-acesso-supplicants)
-   - [Tópico 8 — DHCP (Opcional — Server0 ou 3560)](#-tópico-8--dhcp-opcional--server0-ou-3560)
+   - [Tópico 1 — Configurar Trunks e Desativar DTP](#-tópico-1--configurar-trunks-e-desativar-dtp)
+   - [Tópico 2 — Configurar VTP (SWL3 Server / Switches L2 Clients)](#-tópico-2--configurar-vtp-swl3-server--switches-l2-clients)
+   - [Tópico 3 — Portas de Acesso, Port-Security e Desativar DTP](#-tópico-3--portas-de-acesso-port-security-e-desativar-dtp)
+   - [Tópico 4 — SWL3: Senhas, SVIs (VLSM), Roteamento e DHCP Relay](#-tópico-4--swl3-senhas-svis-vlsm-roteamento-e-dhcp-relay)
+   - [Tópico 5 — Router0: Ligação /30, DHCP Server, Rotas e SSH com AAA Local](#-tópico-5--router0-ligação-30-dhcp-server-rotas-e-ssh-com-aaa-local)
+   - [Tópico 6 — Segurança L2: DHCP Snooping e Dynamic ARP Inspection (DAI)](#-tópico-6--segurança-l2-dhcp-snooping-e-dynamic-arp-inspection-dai)
+   - [Tópico 7 — Server0: AAA/RADIUS, 802.1x e DNS (cinel.local)](#-tópico-7--server0-aaaradius-8021x-e-dns-cinellocal)
+   - [Tópico 8 — Controlo de Acesso à Rede 802.1x](#-tópico-8--controlo-de-acesso-à-rede-8021x)
    - [Tópico 9 — Verificações e Testes Finais](#-tópico-9--verificações-e-testes-finais)
-3. [Checklist rápido](#3-checklist-rápido)
+3. [Checklist Rápido](#3-checklist-rápido)
 
 ---
 
-# 1. Topologia e Endereçamento
+# 1. Topologia e Planeamento VLSM
 
 ### » Dispositivos
 
 | Dispositivo | Modelo | Função |
 |---|---|---|
-| `Router0` | Cisco 2901 | Gateway WAN — ligação externa `1.1.1.0/30` |
-| `MLSW-3560` | Cisco 3560-24PS | **Switch Multilayer (Core/L3)** — SVIs, roteamento inter-VLAN, gateway das VLANs 10, 20, 30 |
-| `Switch0` | Cisco 2960-24TT | Switch de acesso (esquerda) — PC0, Server0, uplink para Switch1 |
-| `Switch1` | Cisco 2960-24TT | Switch de acesso (centro) — PC1, uplinks para Switch0, Switch2, MLSW-3560 |
-| `Switch2` | Cisco 2960-24TT | Switch de acesso (direita) — PC2, uplink para Switch1 |
-| `Server0` | Server-PT | **AAA / RADIUS**, **802.1x**, **DNS** (`cinel.local`), VLAN 30 |
-| `PC0` | PC-PT | VLAN 10 — Port-Security `shutdown`, 1 MAC `sticky` |
-| `PC1` | PC-PT | VLAN 20 — Port-Security `protect`, 1 MAC `manual` |
-| `PC2` | PC-PT | VLAN 20 — Port-Security `restrict`, 1 MAC `sticky` |
+| `Router0` | Cisco 2901 | Gateway WAN (`1.1.1.0/30`), **Servidor DHCP** para as VLANs e **SSH com AAA Local** |
+| `SWL3` | Cisco 3560-24PS | **Switch Multilayer (Core/L3)** — VTP Server, SVIs (gateways), DHCP Relay e roteamento |
+| `Switch0` | Cisco 2960-24TT | Switch de acesso (esquerda) — VTP Client, PC0, Server0 |
+| `Switch1` | Cisco 2960-24TT | Switch de acesso (centro) — VTP Client, PC1, interliga Switch0, Switch2 e SWL3 |
+| `Switch2` | Cisco 2960-24TT | Switch de acesso (direita) — VTP Client, PC2 |
+| `Server0` | Server-PT | Servidor **AAA / RADIUS (802.1x)** e **DNS** (`cinel.local`), na VLAN 30 |
+| `PC0` | PC-PT | VLAN 10 (DHCP) — Port-Security `shutdown`, 1 MAC `sticky` |
+| `PC1` | PC-PT | VLAN 20 (DHCP) — Port-Security `protect`, 1 MAC `manual` |
+| `PC2` | PC-PT | VLAN 20 (DHCP) — Port-Security `restrict`, 1 MAC `sticky` |
 
 ### » Diagrama Físico
 
 ```
                               [ Router0 ]  (Gig0/1)  1.1.1.0/30
                                     │
-                                    │ (link vermelho = down/inicial)
+                                    │ (ligação L3 /30)
                                     ▼
-                           [ MLSW-3560 ]  (Gig0/1)  ←── Core / Layer 3
-                              │  │  │
-                       (Fa0/3)   │   (outras portas trunk/acesso)
+                                [ SWL3 ]   (Gig0/1)  ←── Core L3 + VTP Server
+                                    │
+                                 (Fa0/3)  [Trunk - Native VLAN 40]
                                     │
                                     ▼
-                              [ Switch1 ]  (Fa0/3)  ←── Distribuição / Acesso Centro
+                              [ Switch1 ]  (Fa0/3)  ←── VTP Client
                              /    │    \
-                   (Fa0/1) /     │     \ (Fa0/2)
+         [Trunk V40] (Fa0/1)/     │     \ (Fa0/2) [Trunk V40]
                           ▼      │      ▼
                     [ Switch0 ]   │   [ Switch2 ]
                      (Fa0/1)      │    (Fa0/2)
@@ -63,640 +63,559 @@
                       VLAN 10
 ```
 
-> 📌 **Link Router0 ↔ MLSW-3560** aparece **vermelho** (down) no Packet Tracer até configurar IPs em ambas as pontas e `no shutdown`.
+### » Cálculo VLSM a partir de `192.168.10.0/24`
 
-### » VLANs, Sub-redes e Gateways (SVIs no MLSW-3560)
+Ordenando os requisitos do maior para o menor número de hosts:
+1. **VLAN 10 (120 hosts):** precisa de $2^7 - 2 = 126$ hosts $\rightarrow$ máscara **`/25`** (`255.255.255.128`).
+2. **VLAN 20 (32 hosts):** como $2^5 - 2 = 30 < 32$, precisa de $2^6 - 2 = 62$ hosts $\rightarrow$ máscara **`/26`** (`255.255.255.192`).
+3. **VLAN 30 (6 hosts):** precisa de $2^3 - 2 = 6$ hosts $\rightarrow$ máscara **`/29`** (`255.255.255.248`).
+4. **VLAN 40 (Nativa / Gestão):** não exige endereços de host nesta topologia (apenas VLAN nativa dos trunks, sem IP atribuído aos switches L2).
 
-| VLAN | Nome | Sub-rede | Gateway (SVI no 3560) | Dispositivos |
-|:---:|:---|:---|:---|:---|
-| `10` | Usuarios | `192.168.10.0/24` | `192.168.10.1` | PC0 |
-| `20` | Servidores | `192.168.20.0/24` | `192.168.20.1` | PC1, PC2 |
-| `30` | Gestao_AAA | `192.168.30.0/24` | `192.168.30.1` | Server0 (AAA, DNS, 802.1x) |
+| VLAN | Nome | Hosts Req. | Sub-rede (VLSM) | Máscara | Primeiro IP (Gateway SWL3) | Último IP Válido | Broadcast |
+|:---:|:---|:---:|:---|:---|:---|:---|:---|
+| `10` | Usuarios_V10 | 120 | `192.168.10.0/25` | `255.255.255.128` | `192.168.10.1` | `192.168.10.126` | `192.168.10.127` |
+| `20` | Usuarios_V20 | 32 | `192.168.10.128/26` | `255.255.255.192` | `192.168.10.129` | `192.168.10.190` | `192.168.10.191` |
+| `30` | Servidores_AAA | 6 | `192.168.10.192/29` | `255.255.255.248` | `192.168.10.193` | `192.168.10.198` | `192.168.10.199` |
+| `40` | Native | — | *(VLAN Nativa)* | — | — | — | — |
 
-> 📌 O **MLSW-3560** é o **gateway padrão** de todas as VLANs (SVIs ativas). O `Router0` só vê a rede `1.1.1.0/30` (ligação WAN).
+### » Ligação Ponto-a-Ponto (`1.1.1.0/30`) e Endereçamento dos Hosts
 
-### » Ligação WAN (Router0 ↔ MLSW-3560)
-
-| Dispositivo | Interface | IP | Máscara | Descrição |
-|---|---|---|---|---|
-| `Router0` | Gig0/1 | `1.1.1.1` | `255.255.255.252` (/30) | Lado WAN |
-| `MLSW-3560` | Gig0/1 | `1.1.1.2` | `255.255.255.252` (/30) | Lado LAN / Core |
-
-> Rota padrão no MLSW-3560: `ip route 0.0.0.0 0.0.0.0 1.1.1.1`
-
-### » Endereçamento dos Equipamentos (Estáticos)
-
-| Equipamento | VLAN | IP | Máscara | Gateway |
-|---|:---:|---|---|---|
-| `Server0` | 30 | `192.168.30.10` | `/24` | `192.168.30.1` |
-| `PC0` | 10 | `192.168.10.10` | `/24` | `192.168.10.1` |
-| `PC1` | 20 | `192.168.20.10` | `/24` | `192.168.20.1` |
-| `PC2` | 20 | `192.168.20.20` | `/24` | `192.168.20.1` |
-
-> 📌 IPs **estáticos** nos PCs/Servidor para facilitar testes de port-security e 802.1x. Se usar DHCP, configure pools no Server0 ou no 3560.
-
-### » Port-Security por Porta
-
-| Switch | Porta | VLAN | PC | Modo Violação | MAC | Notas |
-|---|---|---|---|---|---|---|
-| `Switch0` | Fa0/3 | 10 | PC0 | `shutdown` | 1 `sticky` | Desativa a porta em violação |
-| `Switch1` | Fa0/4 | 20 | PC1 | `protect` | 1 `manual` | Descarta tráfego inválido, sem log |
-| `Switch2` | Fa0/1 | 20 | PC2 | `restrict` | 1 `sticky` | Descarta + log (syslog/SNMP) |
+| Equipamento | Interface / VLAN | Método | Endereço IP | Máscara | Gateway |
+|---|---|---|---|---|---|
+| `Router0` | `Gig0/1` | Estático | `1.1.1.1` | `255.255.255.252` (`/30`) | — |
+| `SWL3` | `Gig0/1` (routed) | Estático | `1.1.1.2` | `255.255.255.252` (`/30`) | `1.1.1.1` (rota padrão) |
+| `Server0` | `Fa0` (VLAN 30) | Estático | `192.168.10.198` | `255.255.255.248` (`/29`) | `192.168.10.193` |
+| `PC0` | `Fa0` (VLAN 10) | **DHCP** (Router0) | `192.168.10.2–126` | `255.255.255.128` (`/25`) | `192.168.10.1` |
+| `PC1` | `Fa0` (VLAN 20) | **DHCP** (Router0) | `192.168.10.130–190` | `255.255.255.192` (`/26`) | `192.168.10.129` |
+| `PC2` | `Fa0` (VLAN 20) | **DHCP** (Router0) | `192.168.10.130–190` | `255.255.255.192` (`/26`) | `192.168.10.129` |
 
 ---
 
 # 2. Passo a Passo no Cisco IOS
 
-## » Tópico 1 — Configurar VLANs em Todos os Switches
+## » Tópico 1 — Configurar Trunks e Desativar DTP
 
-> Como **não há VTP** indicado, crie as VLANs **manualmente em cada switch** (Switch0, Switch1, Switch2, MLSW-3560).
+> O protocolo **DTP (Dynamic Trunking Protocol)** deve ser desativado em todas as interfaces (`switchport nonegotiate`) e os trunks devem utilizar a **VLAN 40 como VLAN nativa**.
 
-### 1.1 — Switch0, Switch1, Switch2 (2960) — VLANs 10, 20, 30
-
-```bash
-! Repetir em Switch0, Switch1 e Switch2
-enable
-configure terminal
-vlan 10
- name Usuarios
-vlan 20
- name Servidores
-vlan 30
- name Gestao_AAA
-exit
-write memory
-```
-
-**Verificar:** `show vlan brief` — VLANs 10, 20, 30 ativas.
-
-### 1.2 — MLSW-3560 (3560) — VLANs + SVIs (Gateways)
+### 1.1 — SWL3 (Cisco 3560) — Trunk `Fa0/3` para `Switch1`
 
 ```bash
-enable
+Switch> enable
+Switch# configure terminal
+Switch(config)# hostname SWL3
+
+SWL3(config)# interface fastEthernet 0/3
+SWL3(config-if)# switchport trunk encapsulation dot1q
+SWL3(config-if)# switchport mode trunk
+SWL3(config-if)# switchport trunk native vlan 40
+SWL3(config-if)# switchport trunk allowed vlan 10,20,30,40
+SWL3(config-if)# switchport nonegotiate
+SWL3(config-if)# no shutdown
+SWL3(config-if)# exit
+```
+
+### 1.2 — Switch0 (`Fa0/1` para `Switch1`)
+
+```bash
+Switch> enable
+Switch# configure terminal
+Switch(config)# hostname Switch0
+
+Switch0(config)# interface fastEthernet 0/1
+Switch0(config-if)# switchport mode trunk
+Switch0(config-if)# switchport trunk native vlan 40
+Switch0(config-if)# switchport trunk allowed vlan 10,20,30,40
+Switch0(config-if)# switchport nonegotiate
+Switch0(config-if)# no shutdown
+Switch0(config-if)# exit
+```
+
+### 1.3 — Switch1 (`Fa0/1` para `Switch0`, `Fa0/2` para `Switch2`, `Fa0/3` para `SWL3`)
+
+```bash
+Switch> enable
+Switch# configure terminal
+Switch(config)# hostname Switch1
+
+Switch1(config)# interface range fastEthernet 0/1-3
+Switch1(config-if-range)# switchport mode trunk
+Switch1(config-if-range)# switchport trunk native vlan 40
+Switch1(config-if-range)# switchport trunk allowed vlan 10,20,30,40
+Switch1(config-if-range)# switchport nonegotiate
+Switch1(config-if-range)# no shutdown
+Switch1(config-if-range)# exit
+```
+
+### 1.4 — Switch2 (`Fa0/2` para `Switch1`)
+
+```bash
+Switch> enable
+Switch# configure terminal
+Switch(config)# hostname Switch2
+
+Switch2(config)# interface fastEthernet 0/2
+Switch2(config-if)# switchport mode trunk
+Switch2(config-if)# switchport trunk native vlan 40
+Switch2(config-if)# switchport trunk allowed vlan 10,20,30,40
+Switch2(config-if)# switchport nonegotiate
+Switch2(config-if)# no shutdown
+Switch2(config-if)# exit
+```
+
+---
+
+## » Tópico 2 — Configurar VTP (SWL3 Server / Switches L2 Clients)
+
+> O **SWL3** atua como **VTP Server** e propaga automaticamente as VLANs `10`, `20`, `30` e `40` (nativa) para `Switch0`, `Switch1` e `Switch2` em modo **VTP Client**.
+
+### 2.1 — SWL3 (VTP Server + Criação das VLANs)
+
+```bash
+SWL3(config)# vtp mode server
+SWL3(config)# vtp domain cinel.local
+SWL3(config)# vtp password cinel
+
+SWL3(config)# vlan 10
+SWL3(config-vlan)# name Usuarios_V10
+SWL3(config-vlan)# exit
+
+SWL3(config)# vlan 20
+SWL3(config-vlan)# name Usuarios_V20
+SWL3(config-vlan)# exit
+
+SWL3(config)# vlan 30
+SWL3(config-vlan)# name Servidores_AAA
+SWL3(config-vlan)# exit
+
+SWL3(config)# vlan 40
+SWL3(config-vlan)# name Native
+SWL3(config-vlan)# exit
+```
+
+### 2.2 — Switch0, Switch1 e Switch2 (VTP Clients)
+
+Executar nos três switches (`Switch0`, `Switch1` e `Switch2`):
+
+```bash
 configure terminal
-vlan 10
- name Usuarios
-vlan 20
- name Servidores
-vlan 30
- name Gestao_AAA
+vtp mode client
+vtp domain cinel.local
+vtp password cinel
 exit
-
-! SVIs (gateways das VLANs)
-interface vlan 10
- ip address 192.168.10.1 255.255.255.0
- no shutdown
- exit
-
-interface vlan 20
- ip address 192.168.20.1 255.255.255.0
- no shutdown
- exit
-
-interface vlan 30
- ip address 192.168.30.1 255.255.255.0
- no shutdown
- exit
-
-! Habilitar roteamento IP no multilayer switch
-ip routing
-exit
-write memory
 ```
 
-> ⚠️ **`ip routing`** é obrigatório no 3560 para que as SVIs roteiem entre VLANs.
-
-**Verificar:**
-```
-show ip interface brief
+**Verificar propagação VTP em todos os switches:**
+```bash
+show vtp status
 show vlan brief
+show interfaces trunk
 ```
-> SVIs Vlan10, Vlan20, Vlan30 devem estar `up/up`.
+> Confirme que `Native vlan = 40` em todos os links trunk e que as VLANs `10, 20, 30, 40` surgiram nos clientes.
 
 ---
 
-## » Tópico 2 — Configurar Trunks e Portas de Acesso
+## » Tópico 3 — Portas de Acesso, Port-Security e Desativar DTP
 
-### 2.1 — MLSW-3560 ↔ Switch1 (Fa0/3) — Trunk
+> Em **todas** as portas de acesso, aplica-se `switchport mode access` e `switchport nonegotiate` para impedir negociação DTP.
 
-```bash
-! No MLSW-3560
-configure terminal
-interface fastEthernet 0/3
- switchport mode trunk
- switchport trunk allowed vlan 10,20,30
- switchport nonegotiate
- no shutdown
- exit
-
-! No Switch1
-configure terminal
-interface fastEthernet 0/3
- switchport mode trunk
- switchport trunk allowed vlan 10,20,30
- switchport nonegotiate
- no shutdown
- exit
-write memory
-```
-
-### 2.2 — Switch0 ↔ Switch1 (Fa0/1) — Trunk
+### 3.1 — Switch0 (`Fa0/2` para `Server0` | `Fa0/3` para `PC0` com Port-Security `shutdown` + `sticky`)
 
 ```bash
-! Switch0
-configure terminal
-interface fastEthernet 0/1
- switchport mode trunk
- switchport trunk allowed vlan 10,20,30
- switchport nonegotiate
- no shutdown
- exit
+Switch0(config)# interface fastEthernet 0/2
+Switch0(config-if)# description Server0_AAA_DNS
+Switch0(config-if)# switchport mode access
+Switch0(config-if)# switchport access vlan 30
+Switch0(config-if)# switchport nonegotiate
+Switch0(config-if)# no shutdown
+Switch0(config-if)# exit
 
-! Switch1
-configure terminal
-interface fastEthernet 0/1
- switchport mode trunk
- switchport trunk allowed vlan 10,20,30
- switchport nonegotiate
- no shutdown
- exit
-write memory
+Switch0(config)# interface fastEthernet 0/3
+Switch0(config-if)# description PC0_VLAN10
+Switch0(config-if)# switchport mode access
+Switch0(config-if)# switchport access vlan 10
+Switch0(config-if)# switchport nonegotiate
+Switch0(config-if)# switchport port-security
+Switch0(config-if)# switchport port-security maximum 1
+Switch0(config-if)# switchport port-security violation shutdown
+Switch0(config-if)# switchport port-security mac-address sticky
+Switch0(config-if)# no shutdown
+Switch0(config-if)# exit
 ```
 
-### 2.3 — Switch1 ↔ Switch2 (Fa0/2) — Trunk
+### 3.2 — Switch1 (`Fa0/4` para `PC1` com Port-Security `protect` + `1 mac manual`)
+
+> Antes de aplicar, consulte o endereço MAC do `PC1` (`ipconfig /all` no PC1) e substitua `AAAA.BBBB.CCCC` pelo MAC real.
 
 ```bash
-! Switch1
-configure terminal
-interface fastEthernet 0/2
- switchport mode trunk
- switchport trunk allowed vlan 10,20,30
- switchport nonegotiate
- no shutdown
- exit
-
-! Switch2
-configure terminal
-interface fastEthernet 0/2
- switchport mode trunk
- switchport trunk allowed vlan 10,20,30
- switchport nonegotiate
- no shutdown
- exit
-write memory
+Switch1(config)# interface fastEthernet 0/4
+Switch1(config-if)# description PC1_VLAN20
+Switch1(config-if)# switchport mode access
+Switch1(config-if)# switchport access vlan 20
+Switch1(config-if)# switchport nonegotiate
+Switch1(config-if)# switchport port-security
+Switch1(config-if)# switchport port-security maximum 1
+Switch1(config-if)# switchport port-security violation protect
+Switch1(config-if)# switchport port-security mac-address AAAA.BBBB.CCCC
+Switch1(config-if)# no shutdown
+Switch1(config-if)# exit
 ```
 
-### 2.4 — Portas de Acesso (PCs e Server0)
-
-| Switch | Porta | Dispositivo | VLAN | Comando |
-|---|---|---|---|---|
-| Switch0 | Fa0/2 | Server0 | 30 | `switchport access vlan 30` |
-| Switch0 | Fa0/3 | PC0 | 10 | `switchport access vlan 10` |
-| Switch1 | Fa0/4 | PC1 | 20 | `switchport access vlan 20` |
-| Switch2 | Fa0/1 | PC2 | 20 | `switchport access vlan 20` |
-
-**Exemplo (Switch0):**
-```bash
-Switch0> enable
-Switch0# configure terminal
-interface fastEthernet 0/2
- description Server0_AAA_DNS
- switchport mode access
- switchport access vlan 30
- no shutdown
- exit
-interface fastEthernet 0/3
- description PC0_VLAN10
- switchport mode access
- switchport access vlan 10
- no shutdown
- exit
-write memory
-```
-
-**Repita para Switch1 (Fa0/4 → VLAN 20) e Switch2 (Fa0/1 → VLAN 20).**
-
-**Verificar:** `show vlan brief` em cada switch — portas listadas nas VLANs corretas.
-
----
-
-## » Tópico 3 — Configurar Switch Multilayer 3560 (Roteamento Inter-VLAN + SVIs)
-
-> Já criado SVIs no Tópico 1.2. Agora: link WAN, rota padrão, verificação.
-
-### 3.1 — Interface Gig0/1 (Link para Router0 /30)
+### 3.3 — Switch2 (`Fa0/1` para `PC2` com Port-Security `restrict` + `sticky`)
 
 ```bash
-MLSW-3560> enable
-MLSW-3560# configure terminal
-interface gigabitEthernet 0/1
- no switchport          ! Camada 3 (routed port)
- ip address 1.1.1.2 255.255.255.252
- no shutdown
- exit
-```
-
-> ⚠️ **`no switchport`** transforma a porta em **routed port** (L3). Não pertence a nenhuma VLAN.
-
-### 3.2 — Rota Padrão para Internet/WAN (via Router0)
-
-```bash
-ip route 0.0.0.0 0.0.0.0 1.1.1.1
-exit
-write memory
-```
-
-### 3.3 — (Opcional) DHCP Relay se Server0 servir DHCP para VLANs 10/20
-
-```bash
-interface vlan 10
- ip helper-address 192.168.30.10
- exit
-interface vlan 20
- ip helper-address 192.168.30.10
- exit
-```
-
-> Só necessário se PCs usarem DHCP e Server0 tiver pools para VLANs 10 e 20.
-
-**Verificar:**
-```
-show ip route
-show ip interface brief
-ping 1.1.1.1          ! Deve responder (link /30 ativo)
-ping 192.168.10.10    ! Teste inter-VLAN (PC0)
+Switch2(config)# interface fastEthernet 0/1
+Switch2(config-if)# description PC2_VLAN20
+Switch2(config-if)# switchport mode access
+Switch2(config-if)# switchport access vlan 20
+Switch2(config-if)# switchport nonegotiate
+Switch2(config-if)# switchport port-security
+Switch2(config-if)# switchport port-security maximum 1
+Switch2(config-if)# switchport port-security violation restrict
+Switch2(config-if)# switchport port-security mac-address sticky
+Switch2(config-if)# no shutdown
+Switch2(config-if)# exit
 ```
 
 ---
 
-## » Tópico 4 — Configurar Router0 (Gateway WAN /30)
+## » Tópico 4 — SWL3: Senhas, SVIs (VLSM), Roteamento e DHCP Relay
+
+> Como o **DHCP está configurado no `Router0`** (`1.1.1.1`), as SVIs das VLANs `10`, `20` e `30` no `SWL3` precisam do comando `ip helper-address 1.1.1.1` para encaminhar os pedidos DHCP (broadcast) em unicast até ao `Router0`.
 
 ```bash
-Router0> enable
-Router0# configure terminal
-hostname Router0
-interface gigabitEthernet 0/1
- ip address 1.1.1.1 255.255.255.252
- no shutdown
- exit
-! Rota para redes internas (192.168.10/20/30.0) via MLSW-3560
-ip route 192.168.10.0 255.255.255.0 1.1.1.2
-ip route 192.168.20.0 255.255.255.0 1.1.1.2
-ip route 192.168.30.0 255.255.255.0 1.1.1.2
-exit
-write memory
-```
+SWL3(config)# enable secret cinel
+SWL3(config)# line console 0
+SWL3(config-line)# password cisco
+SWL3(config-line)# login
+SWL3(config-line)# logging synchronous
+SWL3(config-line)# exit
 
-**Verificar:**
-```
-show ip route
-ping 1.1.1.2          ! MLSW-3560
-ping 192.168.30.10    ! Server0 (via MLSW)
+! Ativar roteamento IP no SWL3
+SWL3(config)# ip routing
+
+! SVI VLAN 10 (192.168.10.0/25)
+SWL3(config)# interface vlan 10
+SWL3(config-if)# ip address 192.168.10.1 255.255.255.128
+SWL3(config-if)# ip helper-address 1.1.1.1
+SWL3(config-if)# no shutdown
+SWL3(config-if)# exit
+
+! SVI VLAN 20 (192.168.10.128/26)
+SWL3(config)# interface vlan 20
+SWL3(config-if)# ip address 192.168.10.129 255.255.255.192
+SWL3(config-if)# ip helper-address 1.1.1.1
+SWL3(config-if)# no shutdown
+SWL3(config-if)# exit
+
+! SVI VLAN 30 (192.168.10.192/29)
+SWL3(config)# interface vlan 30
+SWL3(config-if)# ip address 192.168.10.193 255.255.255.248
+SWL3(config-if)# ip helper-address 1.1.1.1
+SWL3(config-if)# no shutdown
+SWL3(config-if)# exit
+
+! Ligação L3 ponto-a-ponto com Router0 (1.1.1.0/30)
+SWL3(config)# interface gigabitEthernet 0/1
+SWL3(config-if)# no switchport
+SWL3(config-if)# ip address 1.1.1.2 255.255.255.252
+SWL3(config-if)# no shutdown
+SWL3(config-if)# exit
+
+! Rota padrão para o Router0
+SWL3(config)# ip route 0.0.0.0 0.0.0.0 1.1.1.1
 ```
 
 ---
 
-## » Tópico 5 — Port-Security (Por PC / Modo Específico)
+## » Tópico 5 — Router0: Ligação /30, DHCP Server, Rotas e SSH com AAA Local
 
-> Configure **após** as portas de acesso estarem ativas e nas VLANs corretas.
-
-### 5.1 — Switch0 Fa0/3 → PC0 (VLAN 10) — Modo `shutdown`, 1 MAC `sticky`
+### 5.1 — Interface `Gig0/1` e Rotas Estáticas para as Sub-redes VLSM
 
 ```bash
-Switch0> enable
-Switch0# configure terminal
-interface fastEthernet 0/3
- switchport port-security
- switchport port-security maximum 1
- switchport port-security violation shutdown
- switchport port-security mac-address sticky
- no shutdown
- exit
-write memory
+Router> enable
+Router# configure terminal
+Router(config)# hostname Router0
+Router(config)# enable secret cinel
+
+Router(config)# interface gigabitEthernet 0/1
+Router(config-if)# ip address 1.1.1.1 255.255.255.252
+Router(config-if)# no shutdown
+Router(config-if)# exit
+
+! Rotas de retorno para as sub-redes VLSM via SWL3 (1.1.1.2)
+Router0(config)# ip route 192.168.10.0 255.255.255.128 1.1.1.2
+Router0(config)# ip route 192.168.10.128 255.255.255.192 1.1.1.2
+Router0(config)# ip route 192.168.10.192 255.255.255.248 1.1.1.2
 ```
 
-> **Comportamento:** Aprende o MAC do PC0 automaticamente (`sticky`). Se outro MAC aparecer → porta vai para **err-disable** (apaga LED). Recuperação: `shutdown` + `no shutdown`.
-
-### 5.2 — Switch1 Fa0/4 → PC1 (VLAN 20) — Modo `protect`, 1 MAC `manual`
+### 5.2 — Configuração dos Pools DHCP no `Router0`
 
 ```bash
-Switch1> enable
-Switch1# configure terminal
-interface fastEthernet 0/4
- switchport port-security
- switchport port-security maximum 1
- switchport port-security violation protect
- switchport port-security mac-address 00AA.BBCC.DDEE  ! MAC real do PC1
- no shutdown
- exit
-write memory
+! Excluir gateways e IPs estáticos (como o Server0)
+Router0(config)# ip dhcp excluded-address 192.168.10.1
+Router0(config)# ip dhcp excluded-address 192.168.10.129
+Router0(config)# ip dhcp excluded-address 192.168.10.193
+Router0(config)# ip dhcp excluded-address 192.168.10.198
+
+! Pool VLAN 10 (/25)
+Router0(config)# ip dhcp pool VLAN10
+Router0(dhcp-config)# network 192.168.10.0 255.255.255.128
+Router0(dhcp-config)# default-router 192.168.10.1
+Router0(dhcp-config)# dns-server 192.168.10.198
+Router0(dhcp-config)# domain-name cinel.local
+Router0(dhcp-config)# exit
+
+! Pool VLAN 20 (/26)
+Router0(config)# ip dhcp pool VLAN20
+Router0(dhcp-config)# network 192.168.10.128 255.255.255.192
+Router0(dhcp-config)# default-router 192.168.10.129
+Router0(dhcp-config)# dns-server 192.168.10.198
+Router0(dhcp-config)# domain-name cinel.local
+Router0(dhcp-config)# exit
+
+! Pool VLAN 30 (/29)
+Router0(config)# ip dhcp pool VLAN30
+Router0(dhcp-config)# network 192.168.10.192 255.255.255.248
+Router0(dhcp-config)# default-router 192.168.10.193
+Router0(dhcp-config)# dns-server 192.168.10.198
+Router0(dhcp-config)# domain-name cinel.local
+Router0(dhcp-config)# exit
 ```
 
-> **Comportamento:** MAC **configurado manualmente** (não aprende). Tráfego de MAC diferente é **descartado silenciosamente** (sem log, sem shutdown). Use `show port-security address` para ver MAC configurado.
-
-> 📌 Obtenha o MAC do PC1: no PC1, `Desktop > Command Prompt > ipconfig /all` → Physical Address.
-
-### 5.3 — Switch2 Fa0/1 → PC2 (VLAN 20) — Modo `restrict`, 1 MAC `sticky`
+### 5.3 — SSH no `Router0` com AAA Local
 
 ```bash
-Switch2> enable
-Switch2# configure terminal
-interface fastEthernet 0/1
- switchport port-security
- switchport port-security maximum 1
- switchport port-security violation restrict
- switchport port-security mac-address sticky
- no shutdown
- exit
-write memory
+Router0(config)# ip domain-name cinel.local
+Router0(config)# username admin privilege 15 secret cinel
+
+! Ativar AAA local para autenticação e autorização
+Router0(config)# aaa new-model
+Router0(config)# aaa authentication login SSH_LOCAL local
+Router0(config)# aaa authorization exec default local
+
+! Gerar chave RSA e forçar SSHv2
+Router0(config)# crypto key generate rsa
+! Escolher tamanho: 2048
+Router0(config)# ip ssh version 2
+
+! Aplicar nas linhas VTY
+Router0(config)# line vty 0 4
+Router0(config-line)# login authentication SSH_LOCAL
+Router0(config-line)# transport input ssh
+Router0(config-line)# exec-timeout 5 0
+Router0(config-line)# logging synchronous
+Router0(config-line)# exit
+Router0# write memory
 ```
-
-> **Comportamento:** Aprende MAC do PC2 (`sticky`). Violação → **descarta pacotes + gera log/syslog** (contador de violações incrementa). Porta **não desliga**.
-
-### 5.4 — Verificar Port-Security
-
-```bash
-show port-security
-show port-security interface fa0/3   ! Switch0
-show port-security interface fa0/4   ! Switch1
-show port-security interface fa0/1   ! Switch2
-show port-security address
-```
-
-**Esperado:**
-- Switch0 Fa0/3: `Secure-Up`, `Sticky`, 1 MAC, `Shutdown`
-- Switch1 Fa0/4: `Secure-Up`, `Static` (manual), 1 MAC, `Protect`
-- Switch2 Fa0/1: `Secure-Up`, `Sticky`, 1 MAC, `Restrict`
 
 ---
 
-## » Tópico 6 — Server0: AAA, 802.1x e DNS (cinel.local)
+## » Tópico 6 — Segurança L2: DHCP Snooping e Dynamic ARP Inspection (DAI)
 
-> Configure via **GUI do Packet Tracer** (clique no Server0).
+> **Regra de ouro:**
+> 1. O **DHCP Snooping** deve ser ativado primeiro (constrói a tabela *DHCP Snooping Binding Table*, usada pelo DAI para validar pacotes ARP).
+> 2. Todas as portas de **uplink/trunk** por onde passam respostas DHCP (`DHCPOFFER`/`DHCPACK`) e tráfego ARP vindo do `SWL3`/`Router0` devem ser marcadas como **`trust`**. As portas de acesso ficam **`untrusted`** por omissão.
+> 3. Como o `Server0` (`192.168.10.198`) tem **IP estático** na VLAN 30, deve criar-se uma **ARP ACL estática** para ele no `Switch0` (ou ativar DAI nas VLANs 10, 20 e 30 com exceção/ACL para o `Server0`).
 
-### 6.1 — IP Estático no Server0 (VLAN 30)
+### 6.1 — Configurar nos Switches de Acesso (`Switch0`, `Switch1`, `Switch2`)
 
-`Desktop > IP Configuration`
+#### No `Switch0` (uplink trunk: `Fa0/1` | `Server0` estático na `Fa0/2`, VLAN 30)
+```bash
+Switch0(config)# ip dhcp snooping
+Switch0(config)# ip dhcp snooping vlan 10,20,30
+Switch0(config)# no ip dhcp snooping information option
+
+! Confiar no uplink para o Switch1/SWL3
+Switch0(config)# interface fastEthernet 0/1
+Switch0(config-if)# ip dhcp snooping trust
+Switch0(config-if)# ip arp inspection trust
+Switch0(config-if)# exit
+
+! ARP ACL para permitir o IP estático do Server0 na VLAN 30
+Switch0(config)# arp access-list SERVER0_STATIC
+Switch0(config-arp-nacl)# permit ip host 192.168.10.198 mac any
+Switch0(config-arp-nacl)# exit
+
+Switch0(config)# ip arp inspection filter SERVER0_STATIC vlan 30
+Switch0(config)# ip arp inspection vlan 10,20,30
+```
+
+#### No `Switch1` (uplinks trunk: `Fa0/1`, `Fa0/2`, `Fa0/3`)
+```bash
+Switch1(config)# ip dhcp snooping
+Switch1(config)# ip dhcp snooping vlan 10,20,30
+Switch1(config)# no ip dhcp snooping information option
+
+Switch1(config)# interface range fastEthernet 0/1-3
+Switch1(config-if-range)# ip dhcp snooping trust
+Switch1(config-if-range)# ip arp inspection trust
+Switch1(config-if-range)# exit
+
+Switch1(config)# ip arp inspection vlan 10,20,30
+```
+
+#### No `Switch2` (uplink trunk: `Fa0/2`)
+```bash
+Switch2(config)# ip dhcp snooping
+Switch2(config)# ip dhcp snooping vlan 10,20,30
+Switch2(config)# no ip dhcp snooping information option
+
+Switch2(config)# interface fastEthernet 0/2
+Switch2(config-if)# ip dhcp snooping trust
+Switch2(config-if)# ip arp inspection trust
+Switch2(config-if)# exit
+
+Switch2(config)# ip arp inspection vlan 10,20,30
+```
+
+> 📌 **Nota importante sobre DAI + DHCP:** Os PCs (`PC0`, `PC1`, `PC2`) devem obter IP via DHCP **com o DHCP Snooping ativo** para que o switch registe o par `IP + MAC + VLAN + Porta` na tabela de binding antes de validar os pacotes ARP.
+
+---
+
+## » Tópico 7 — Server0: AAA/RADIUS, 802.1x e DNS (cinel.local)
+
+Configure no **Server0** (via interface gráfica do Packet Tracer):
+
+### 7.1 — IP Estático (`Desktop > IP Configuration`)
 | Campo | Valor |
 |---|---|
-| IP Address | `192.168.30.10` |
-| Subnet Mask | `255.255.255.0` |
-| Default Gateway | `192.168.30.1` |
-| DNS Server | `192.168.30.10` (próprio) |
+| IP Address | `192.168.10.198` |
+| Subnet Mask | `255.255.255.248` |
+| Default Gateway | `192.168.10.193` |
+| DNS Server | `192.168.10.198` |
 
-### 6.2 — Serviço AAA / RADIUS
-
-`Services > AAA > ON`
-
-**Clients (Autenticadores — switches que encaminham 802.1x):**
-| Name | IP Address | Key |
+### 7.2 — Serviço DNS (`Services > DNS > ON`)
+| Nome | Tipo | Endereço IP |
 |---|---|---|
-| Switch0 | `192.168.10.1` (SVI VLAN 10 do 3560) | `cinel` |
-| Switch1 | `192.168.20.1` (SVI VLAN 20 do 3560) | `cinel` |
-| Switch2 | `192.168.20.1` (SVI VLAN 20 do 3560) | `cinel` |
+| `cinel.local` | `A Record` | `192.168.10.198` |
 
-> ⚠️ O IP do **client RADIUS** deve ser o **IP de origem** que o switch usa para falar com o Server0 — tipicamente a **SVI da VLAN de gestão/roteamento** (no 3560, as SVIs). Como os switches 2960 não têm SVI roteável, o 3560 faz o relay. **Alternativa:** Configure AAA no **3560** (que tem SVIs) e os 2960 apenas passam EAPOL transparente. Ver Tópico 7.
+### 7.3 — Serviço AAA / RADIUS (`Services > AAA > ON`)
 
-**Users (Supplicants — credenciais dos PCs):**
-| Username | Password |
-|---|---|
-| `user10` | `cinel` |
-| `user20` | `cinel` |
+> ⚠️ **Atenção no Packet Tracer:** Switches Cisco 2960 são puramente Layer 2 e não têm interfaces com endereço IP (exceto se configurarem uma SVI). Para que o `Switch0`, `Switch1` e `Switch2` consigam comunicar por UDP/RADIUS com o `Server0` (`192.168.10.198`), atribua uma **SVI de gestão na VLAN 30** a cada switch 2960 (dentro da gama `/29`, ex.: `.194`, `.195`, `.196`, e exclua esses IPs no DHCP do `Router0`).
 
-### 6.3 — Serviço DNS
+| Switch | SVI VLAN 30 (para origem RADIUS) | Chave Secreta RADIUS |
+|---|---|---|
+| `Switch0` | `192.168.10.194` (`255.255.255.248`) | `cinel` |
+| `Switch1` | `192.168.10.195` (`255.255.255.248`) | `cinel` |
+| `Switch2` | `192.168.10.196` (`255.255.255.248`) | `cinel` |
 
-`Services > DNS > ON`
-
-| Name | IP Address |
-|---|---|
-| `cinel.local` | `192.168.30.10` (A record para o próprio Server0) |
-| `server.cinel.local` | `192.168.30.10` |
-| `radius.cinel.local` | `192.168.30.10` |
-
-### 6.4 — Testar DNS
-
-Em qualquer PC com DNS configurado para `192.168.30.10`:
+**No Router0 (excluir os IPs das SVIs dos switches do pool DHCP):**
+```bash
+Router0(config)# ip dhcp excluded-address 192.168.10.194 192.168.10.196
 ```
-nslookup cinel.local
-nslookup server.cinel.local
-```
-> Deve resolver para `192.168.30.10`.
+
+**No Server0 (`Services > AAA`):**
+- **Network Configuration (RADIUS Clients):**
+  - `Switch0`: IP `192.168.10.194`, Secret `cinel`, Server Type `Radius`
+  - `Switch1`: IP `192.168.10.195`, Secret `cinel`, Server Type `Radius`
+  - `Switch2`: IP `192.168.10.196`, Secret `cinel`, Server Type `Radius`
+- **User Setup:**
+  - `pc0` / password `cinel`
+  - `pc1` / password `cinel`
+  - `pc2` / password `cinel`
 
 ---
 
-## » Tópico 7 — Configurar 802.1x nos Switches de Acesso (Supplicants)
+## » Tópico 8 — Controlo de Acesso à Rede 802.1x
 
-> **Arquitetura:** Os 2960 (Switch0, Switch1, Switch2) são **Authenticators**. O **3560** pode atuar como **RADIUS proxy** ou configurar AAA diretamente nos 2960 apontando para Server0 (192.168.30.10).  
-> **No Packet Tracer**, o mais simples: configure AAA/802.1x **em cada 2960** apontando RADIUS para `192.168.30.10` (Server0). O 3560 apenas roteia.
-
-### 7.1 — Switch0 (Authenticator para PC0 na Fa0/3)
+### 8.1 — Switch0 (Autenticador para `PC0` na `Fa0/3`)
 
 ```bash
-Switch0> enable
-Switch0# configure terminal
-aaa new-model
-radius-server host 192.168.30.10 key cinel
-aaa authentication dot1x default group radius
-dot1x system-auth-control
+Switch0(config)# interface vlan 30
+Switch0(config-if)# ip address 192.168.10.194 255.255.255.248
+Switch0(config-if)# no shutdown
+Switch0(config-if)# exit
+Switch0(config)# ip default-gateway 192.168.10.193
 
-interface fastEthernet 0/3
- authentication port-control auto
- dot1x pae authenticator
- exit
-exit
-write memory
+Switch0(config)# aaa new-model
+Switch0(config)# radius-server host 192.168.10.198 key cinel
+Switch0(config)# aaa authentication dot1x default group radius
+Switch0(config)# dot1x system-auth-control
+
+Switch0(config)# interface fastEthernet 0/3
+Switch0(config-if)# authentication port-control auto
+Switch0(config-if)# dot1x pae authenticator
+Switch0(config-if)# exit
+Switch0# write memory
 ```
 
-### 7.2 — Switch1 (Authenticator para PC1 na Fa0/4)
+### 8.2 — Switch1 (Autenticador para `PC1` na `Fa0/4`)
 
 ```bash
-Switch1> enable
-Switch1# configure terminal
-aaa new-model
-radius-server host 192.168.30.10 key cinel
-aaa authentication dot1x default group radius
-dot1x system-auth-control
+Switch1(config)# interface vlan 30
+Switch1(config-if)# ip address 192.168.10.195 255.255.255.248
+Switch1(config-if)# no shutdown
+Switch1(config-if)# exit
+Switch1(config)# ip default-gateway 192.168.10.193
 
-interface fastEthernet 0/4
- authentication port-control auto
- dot1x pae authenticator
- exit
-exit
-write memory
+Switch1(config)# aaa new-model
+Switch1(config)# radius-server host 192.168.10.198 key cinel
+Switch1(config)# aaa authentication dot1x default group radius
+Switch1(config)# dot1x system-auth-control
+
+Switch1(config)# interface fastEthernet 0/4
+Switch1(config-if)# authentication port-control auto
+Switch1(config-if)# dot1x pae authenticator
+Switch1(config-if)# exit
+Switch1# write memory
 ```
 
-### 7.3 — Switch2 (Authenticator para PC2 na Fa0/1)
+### 8.3 — Switch2 (Autenticador para `PC2` na `Fa0/1`)
 
 ```bash
-Switch2> enable
-Switch2# configure terminal
-aaa new-model
-radius-server host 192.168.30.10 key cinel
-aaa authentication dot1x default group radius
-dot1x system-auth-control
+Switch2(config)# interface vlan 30
+Switch2(config-if)# ip address 192.168.10.196 255.255.255.248
+Switch2(config-if)# no shutdown
+Switch2(config-if)# exit
+Switch2(config)# ip default-gateway 192.168.10.193
 
-interface fastEthernet 0/1
- authentication port-control auto
- dot1x pae authenticator
- exit
-exit
-write memory
+Switch2(config)# aaa new-model
+Switch2(config)# radius-server host 192.168.10.198 key cinel
+Switch2(config)# aaa authentication dot1x default group radius
+Switch2(config)# dot1x system-auth-control
+
+Switch2(config)# interface fastEthernet 0/1
+Switch2(config-if)# authentication port-control auto
+Switch2(config-if)# dot1x pae authenticator
+Switch2(config-if)# exit
+Switch2# write memory
 ```
 
-> 📌 **Importante:** O tráfego RADIUS (UDP 1812) passa pelas **VLANs 10/20/30** roteadas pelo 3560. Certifique-se de que as SVIs do 3560 permitem alcançar `192.168.30.10`.
+### 8.4 — Configurar Supplicants nos PCs (`PC0`, `PC1`, `PC2`)
 
-### 7.4 — Configurar Supplicants nos PCs (GUI)
-
-Em **cada PC** (PC0, PC1, PC2):
-`Config > FastEthernet0 > 802.1X Security`
-- Authentication: **MD5** (ou PEAP se configurado no Server)
-- Username: `user10` (PC0) / `user20` (PC1, PC2)
-- Password: `cinel`
-
-### 7.5 — Verificar 802.1x
-
-```bash
-show dot1x
-show dot1x interface fa0/3   ! Switch0
-show dot1x interface fa0/4   ! Switch1
-show dot1x interface fa0/1   ! Switch2
-show aaa servers
-```
-
-> Status deve passar de `Unauthorized` → `Authorized` após autenticação bem-sucedida.
-
----
-
-## » Tópico 8 — DHCP (Opcional — Server0 ou 3560)
-
-### Opção A: DHCP no Server0 (GUI)
-
-`Services > DHCP > ON`
-
-| Pool | Default Gateway | Start IP | Mask |
-|---|---|---|---|
-| VLAN10 | 192.168.10.1 | 192.168.10.50 | 255.255.255.0 |
-| VLAN20 | 192.168.20.1 | 192.168.20.50 | 255.255.255.0 |
-| VLAN30 | 192.168.30.1 | 192.168.30.50 | 255.255.255.0 |
-
-> Requer `ip helper-address 192.168.30.10` nas SVIs VLAN 10 e 20 do 3560 (Tópico 3.3).
-
-### Opção B: DHCP no MLSW-3560 (CLI)
-
-```bash
-MLSW-3560> enable
-MLSW-3560# configure terminal
-ip dhcp pool VLAN10_POOL
- network 192.168.10.0 255.255.255.0
- default-router 192.168.10.1
- dns-server 192.168.30.10
- exit
-ip dhcp pool VLAN20_POOL
- network 192.168.20.0 255.255.255.0
- default-router 192.168.20.1
- dns-server 192.168.30.10
- exit
-ip dhcp pool VLAN30_POOL
- network 192.168.30.0 255.255.255.0
- default-router 192.168.30.1
- dns-server 192.168.30.10
- exit
-! Excluir IPs estáticos (gateways, server)
-ip dhcp excluded-address 192.168.10.1
-ip dhcp excluded-address 192.168.20.1
-ip dhcp excluded-address 192.168.30.1
-ip dhcp excluded-address 192.168.30.10
-exit
-write memory
-```
-
-> Sem `ip helper-address` necessário — o 3560 serve DHCP localmente nas SVIs.
+Em cada PC: `Desktop > IP Configuration` (ativar **DHCP**) e em `Config > FastEthernet0 > 802.1X Security`:
+- Marcar **Use 802.1X Security** (Authentication: `MD5`)
+- **PC0:** Username `pc0`, Password `cinel`
+- **PC1:** Username `pc1`, Password `cinel`
+- **PC2:** Username `pc2`, Password `cinel`
 
 ---
 
 ## » Tópico 9 — Verificações e Testes Finais
 
-### 9.1 — Conectividade Básica
-
-| Teste | Comando | Esperado |
-|---|---|---|
-| Link WAN | `ping 1.1.1.1` (do 3560) | ✅ |
-| Gateway VLAN 10 | `ping 192.168.10.1` (do PC0) | ✅ |
-| Gateway VLAN 20 | `ping 192.168.20.1` (do PC1/PC2) | ✅ |
-| Gateway VLAN 30 | `ping 192.168.30.1` (do Server0) | ✅ |
-| Inter-VLAN 10→30 | `ping 192.168.30.10` (do PC0) | ✅ |
-| Inter-VLAN 20→30 | `ping 192.168.30.10` (do PC1) | ✅ |
-| DNS | `nslookup cinel.local` (qualquer PC) | ✅ 192.168.30.10 |
-
-### 9.2 — Port-Security
-
-```bash
-! Switch0
-show port-security interface fa0/3
-! Deve mostrar 1 MAC sticky, modo shutdown, status Secure-Up
-
-! Switch1
-show port-security interface fa0/4
-! Deve mostrar 1 MAC static (manual), modo protect, status Secure-Up
-
-! Switch2
-show port-security interface fa0/1
-! Deve mostrar 1 MAC sticky, modo restrict, status Secure-Up
-```
-
-**Teste de violação (opcional):**
-- Ligue um 2º PC na Fa0/3 (Switch0) → porta deve ir para `err-disabled`.
-- Ligue 2º PC na Fa0/4 (Switch1) → pacotes descartados, porta permanece `up`.
-- Ligue 2º PC na Fa0/1 (Switch2) → pacotes descartados, logs gerados, porta `up`.
-
-### 9.3 — 802.1x
-
-```bash
-show dot1x
-show dot1x all
-show aaa servers
-```
-> Todas as portas com PC autenticado devem mostrar `Status: Authorized`.
-
-### 9.4 — Roteamento e Tabela de Rotas
-
-```bash
-! No MLSW-3560
-show ip route
-```
-> Deve mostrar:
-> - Connected: 192.168.10.0/24 (Vlan10), 192.168.20.0/24 (Vlan20), 192.168.30.0/24 (Vlan30), 1.1.1.0/30 (Gig0/1)
-> - Static: `S* 0.0.0.0/0 [1/0] via 1.1.1.1`
-
-```bash
-! No Router0
-show ip route
-```
-> Deve mostrar rotas estáticas para 192.168.10/20/30.0 via 1.1.1.2.
+1. **VTP e Trunks:**
+   - `show vtp status` (SWL3 como `Server`; Switch0/1/2 como `Client`).
+   - `show interfaces trunk` (Native VLAN = `40`, DTP desativado).
+2. **VLSM e DHCP no Router0:**
+   - `show ip dhcp binding` no `Router0` (confirma leases atribuídos a `PC0` na `/25` e `PC1`/`PC2` na `/26`).
+3. **Segurança L2 (Snooping, DAI, Port-Security):**
+   - `show ip dhcp snooping binding` nos switches 2960.
+   - `show ip arp inspection statistics` nos switches 2960.
+   - `show port-security` (`Switch0 Fa0/3` em `Shutdown`, `Switch1 Fa0/4` em `Protect`, `Switch2 Fa0/1` em `Restrict`).
+4. **802.1x e DNS:**
+   - `show dot1x all` nos switches (`Auth State = AUTHORIZED`).
+   - `nslookup cinel.local` num PC (deve resolver para `192.168.10.198`).
+5. **SSH com AAA Local no Router0:**
+   - A partir de um PC, executar `ssh -l admin 1.1.1.1` (password `cinel`).
 
 ---
 
-# 3. Checklist rápido
+# 3. Checklist Rápido
 
-- [ ] **VLANs 10, 20, 30** criadas em **Switch0, Switch1, Switch2, MLSW-3560** (`show vlan brief`)
-- [ ] **SVIs ativas** no MLSW-3560: Vlan10 (192.168.10.1), Vlan20 (192.168.20.1), Vlan30 (192.168.30.1) — `ip routing` ligado
-- [ ] **Trunks** configurados e `allowed vlan 10,20,30`: MLSW↔Switch1 (Fa0/3), Switch0↔Switch1 (Fa0/1), Switch1↔Switch2 (Fa0/2)
-- [ ] **Portas de acesso** nas VLANs corretas: Switch0 Fa0/2→V30, Fa0/3→V10; Switch1 Fa0/4→V20; Switch2 Fa0/1→V20
-- [ ] **Link WAN /30**: Router0 Gig0/1 (1.1.1.1) ↔ MLSW Gig0/1 (1.1.1.2) — `no switchport`, `no shutdown`, link verde
-- [ ] **Rota padrão** no MLSW: `ip route 0.0.0.0 0.0.0.0 1.1.1.1`
-- [ ] **Rotas estáticas** no Router0 para 192.168.10/20/30.0 via 1.1.1.2
-- [ ] **Port-Security**:
-  - Switch0 Fa0/3: `shutdown` + `sticky` (PC0)
-  - Switch1 Fa0/4: `protect` + `manual` (PC1)
-  - Switch2 Fa0/1: `restrict` + `sticky` (PC2)
-- [ ] **Server0**: IP 192.168.30.10/24, GW 192.168.30.1, DNS próprio
-- [ ] **AAA/RADIUS** no Server0: clients (Switch0/1/2 via IPs SVIs do 3560), key `cinel`, users `user10`/`user20`
-- [ ] **DNS** no Server0: `cinel.local` A record → 192.168.30.10
-- [ ] **802.1x** nos 2960: `aaa new-model`, RADIUS → 192.168.30.10, `dot1x system-auth-control`, portas `authentication port-control auto`
-- [ ] **Supplicants** nos PCs: 802.1x MD5, user10/user20, senha `cinel`
-- [ ] **DHCP** (opcional): pools no Server0 com helper no 3560 **OU** pools direto no 3560
-- [ ] **Testes**: ping inter-VLAN ✅, DNS ✅, 802.1x Authorized ✅, Port-Security comportamentos corretos ✅
-
----
-
-> **Nota final:** Esta topologia usa o **3560 como core L3** (SVIs + routed port WAN). Os 2960 são puros L2 (trunk/access). O Server0 centraliza AAA, DNS e opcionalmente DHCP. O port-security é configurado **por porta** com modos diferentes para demonstrar `shutdown`, `protect` e `restrict`.
+- [ ] **SWL3 Senhas:** `enable secret cinel` e `line console 0` com password `cisco`.
+- [ ] **VLSM (`192.168.10.0/24`):** VLAN 10 (`/25`), VLAN 20 (`/26`), VLAN 30 (`/29`).
+- [ ] **VTP & Trunks:** SWL3 em `vtp mode server`, Switch0/1/2 em `vtp mode client`, `switchport trunk native vlan 40` e `switchport nonegotiate` (DTP desativado).
+- [ ] **DHCP no Router0:** 3 pools configurados no `Router0` + `ip helper-address 1.1.1.1` nas SVIs do `SWL3`.
+- [ ] **SSH com AAA Local no Router0:** `aaa new-model`, `aaa authentication login ... local`, SSHv2 ativo.
+- [ ] **Segurança L2:** DHCP Snooping + DAI (`trust` nos uplinks + ACL ARP para `Server0`) + Port-Security (`shutdown`/`sticky`, `protect`/`manual`, `restrict`/`sticky`).
+- [ ] **802.1x & DNS:** RADIUS configurado no `Server0` (`192.168.10.198`), registo A `cinel.local`, 802.1x ativo nas portas de acesso dos PCs.
