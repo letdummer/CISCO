@@ -96,6 +96,13 @@ int fa0/2
  no shut
 ```
 
+**Verificar (em todos os switches):**
+```cisco
+show interfaces trunk
+show interfaces fa0/3 switchport   ! (SWL3) / fa0/1 (SW0) / fa0/1-3 (SW1) / fa0/2 (SW2)
+```
+* Esperado: Mode=on, Encapsulation=802.1q, Status=trunking, Native vlan=40, Negotiation of Trunking=Off, Vlans allowed=10,20,30,40
+
 ---
 
 ## 2. VTP
@@ -173,6 +180,15 @@ int fa0/1
  no shut
 ```
 
+**Verificar (em cada switch):**
+```cisco
+show vlan brief
+show interfaces fa0/2 switchport   ! (SW0) / fa0/4 (SW1) / fa0/1 (SW2)
+show port-security interface fa0/3   ! (SW0) / fa0/4 (SW1) / fa0/1 (SW2)
+show port-security address
+```
+* Esperado: Access VLAN correta, Port Security=Enabled, Violation mode correto (shutdown/protect/restrict), MAC sticky/configurado
+
 ---
 
 ## 4. SWL3 — SVIs + Roteamento + DHCP Relay
@@ -203,6 +219,14 @@ int gig0/1
 ip route 0.0.0.0 0.0.0.0 1.1.1.1
 ```
 
+**Verificar (no SWL3):**
+```cisco
+show ip interface brief
+show ip interface vlan 10
+show ip route
+```
+* Esperado: Vlan10/20/30 up/up com IPs corretos, Helper address=1.1.1.1, rotas conectadas (C) + default via 1.1.1.1
+
 ---
 
 ## 5. Router0 — WAN + DHCP Server + Rotas
@@ -230,7 +254,22 @@ ip dhcp pool VLAN10
 ip dhcp pool VLAN20
  network 192.168.10.128 255.255.255.192
  default-router 192.168.10.129
+
 ```
+
+**Verificar (no Router0):**
+```cisco
+show ip interface brief
+show ip route
+show ip dhcp pool
+show ip dhcp binding
+ping 1.1.1.2
+ping 192.168.10.1
+ping 192.168.10.129
+ping 192.168.10.193
+```
+* Esperado: Gig0/1 up/up, 3 rotas estáticas via 1.1.1.2, 3 pools DHCP com ranges corretos, leases ativos, pings respondendo
+
 ---
 
 ## 6. DHCP Snooping + DAI (Binding Estático para Server0)
@@ -323,6 +362,18 @@ show ip arp inspection statistics
 
 **Users:** pc0/cinel, pc1/cinel, pc2/cinel
 
+**Verificar (no Server0 e PCs):**
+```cisco
+! No Server0:
+ipconfig
+ping 192.168.10.193
+ping 1.1.1.1
+
+! No PC:
+nslookup cinel.local
+```
+* Esperado: Server0 responde ao gateway e Router0, nslookup resolve cinel.local → 192.168.10.198
+
 ---
 
 ## 8. 802.1x (Switch0/1/2)
@@ -346,6 +397,16 @@ int fa0/<3|4|1>
 ```
 
 **PCs:** Desktop > IP Config > DHCP + Config > 802.1X > MD5 > user/pass
+
+**Verificar (em cada switch e PCs):**
+```cisco
+! Em cada switch:
+ping 192.168.10.198
+show dot1x all
+show dot1x interface fa0/3   ! (SW0) / fa0/4 (SW1) / fa0/1 (SW2)
+show aaa servers
+```
+* Esperado: Switch pinga RADIUS, Port Status=Authorized, PAE=Authenticator, PC renova DHCP após 802.1x
 
 ---
 
@@ -390,6 +451,23 @@ write memory
 ```
 
 **Switch0/1/2:** `write memory`
+
+**Verificar (em cada dispositivo):**
+```cisco
+! SWL3:
+show running-config | include enable|password
+! Teste: exit → login console (cisco) → enable (cinel)
+
+! Router0:
+show ip ssh
+show ssh
+show running-config | section line vty
+! Teste: ssh -l admin 1.1.1.1 (senha cinel) → modo privilegiado
+
+! Switch0/1/2:
+show startup-config
+```
+* Esperado: Senhas criptografadas, SSH v2 ativo, login AAA local funcionando, configs salvas
 
 ---
 
