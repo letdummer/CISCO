@@ -1,23 +1,23 @@
-# Guia Rápido — SWL3, VLSM, VTP, DHCP, Segurança L2 (DAI c/ Binding Estático), 802.1x, Hardening
+# Guia Rápido — SWL3, VLSM, VTP, DHCP, Segurança L2 (DAI c/ ARP Inspection Trust), 802.1x, Hardening
 
-**Versão para 2960 LAN Base (sem ARP ACL)**
+**Versão para 2960 LAN Base (sem ARP ACL, sem binding estático DHCP)**
 
 ---
 
 ## Índice
 
 1. [Topologia e Endereçamento](#topologia-e-endereçamento)
-2. [Trunks + DTP Desativado (VLAN 40 nativa)](#1-trunks--dtp-desativado-vlan-40-nativa)
-3. [VTP](#2-vtp)
-4. [Portas de Acesso + Port-Security](#3-portas-de-acesso--port-security)
-5. [SWL3 — SVIs + Roteamento + DHCP Relay](#4-swl3--svis--roteamento--dhcp-relay)
-6. [Router0 — WAN + DHCP Server + Rotas](#5-router0--wan--dhcp-server--rotas)
-7. [DHCP Snooping + DAI (Binding Estático para Server0)](#6-dhcp-snooping--dai-binding-estático-para-server0)
-8. [Server0 — AAA/RADIUS + DNS](#7-server0--aaaradius--dns)
-9. [802.1x (Switch0/1/2)](#8-8021x-switch012)
-10. [Hardening (após validar tudo)](#9-hardening-após-validar-tudo)
-11. [Verificações Finais](#10-verificações-finais)
-12. [Apêndice — Binding Estático (Referência)](#apêndice--binding-estático-referência)
+2. [1. Trunks + DTP Desativado (VLAN 40 nativa)](#1-trunks--dtp-desativado-vlan-40-nativa)
+3. [2. VTP](#2-vtp)
+4. [3. Portas de Acesso + Port-Security](#3-portas-de-acesso--port-security)
+5. [4. SWL3 — SVIs + Roteamento + DHCP Relay](#4-swl3--svis--roteamento--dhcp-relay)
+6. [5. Router0 — WAN + DHCP Server + Rotas](#5-router0--wan--dhcp-server--rotas)
+7. [6. DHCP Snooping + DAI (ARP Inspection Trust no Server0)](#6-dhcp-snooping--dai-arp-inspection-trust-no-server0)
+8. [7. Server0 — AAA/RADIUS + DNS](#7-server0--aaaradius--dns)
+9. [8. 802.1x (Switch0/1/2)](#8-8021x-switch012)
+10. [9. Hardening (após validar tudo)](#9-hardening-após-validar-tudo)
+11. [10. Verificações Finais](#10-verificações-finais)
+12. [Apêndice — ARP Inspection Trust (Referência)](#apêndice--arp-inspection-trust-referência)
 
 ---
 
@@ -182,12 +182,6 @@ int fa0/1
 
 **Verificar (em cada switch):**
 ```cisco
-show vlan brief
-show interfaces fa0/2 switchport   ! (SW0) / fa0/4 (SW1) / fa0/1 (SW2)
-show port-security interface fa0/3   ! (SW0) / fa0/4 (SW1) / fa0/1 (SW2)
-show port-security address
-```
-* Esperado: Access VLAN correta, Port Security=Enabled, Violation mode correto (shutdown/protect/restrict), MAC sticky/configurado
 
 ---
 
@@ -254,7 +248,14 @@ ip dhcp pool VLAN10
 ip dhcp pool VLAN20
  network 192.168.10.128 255.255.255.192
  default-router 192.168.10.129
+ dns-server 192.168.10.198
+ domain-name cinel.local
 
+ip dhcp pool VLAN30
+ network 192.168.10.192 255.255.255.248
+ default-router 192.168.10.193
+ dns-server 192.168.10.198
+ domain-name cinel.local
 ```
 
 **Verificar (no Router0):**
@@ -272,9 +273,9 @@ ping 192.168.10.193
 
 ---
 
-## 6. DHCP Snooping + DAI (Binding Estático para Server0)
+## 6. DHCP Snooping + DAI (ARP Inspection Trust no Server0)
 
-> **2960 LAN Base não suporta `arp access-list`** → usar binding estático na tabela DHCP Snooping.
+> **2960 LAN Base não suporta `arp access-list` nem `ip dhcp snooping binding`** → usar `ip arp inspection trust` na porta do Server0.
 
 > ⚠️ **PRÉ-REQUISITO:** Configure IP estático no **Server0** *antes* de prosseguir (passo abaixo). O MAC só aparece na tabela após tráfego.
 
@@ -289,15 +290,7 @@ ping 192.168.10.193
 
 > Depois: Server0 → Command Prompt → `ping 192.168.10.193` (deve responder)
 
-### 6.1 Descobrir MAC do Server0
-```cisco
-! No Server0: ping 192.168.10.193 (já feito acima)
-! No Switch0:
-show mac address-table interface FastEthernet 0/2
-! Anote o MAC (ex: 0001.64aa.bbbb)
-```
-
-### 6.2 Switch0
+### 6.1 Switch0
 ```cisco
 ip dhcp snooping
 ip dhcp snooping vlan 10,20,30
@@ -307,12 +300,13 @@ int fa0/1
  ip dhcp snooping trust
  ip arp inspection trust
 
-ip dhcp snooping binding 0001.64aa.bbbb vlan 30 192.168.10.198 interface FastEthernet 0/2 expiry infinite
+int fa0/2
+ ip arp inspection trust
 
 ip arp inspection vlan 10,20,30
 ```
 
-### 6.3 Switch1
+### 6.2 Switch1
 ```cisco
 ip dhcp snooping
 ip dhcp snooping vlan 10,20,30
@@ -325,7 +319,7 @@ int range fa0/1-3
 ip arp inspection vlan 10,20,30
 ```
 
-### 6.4 Switch2
+### 6.3 Switch2
 ```cisco
 ip dhcp snooping
 ip dhcp snooping vlan 10,20,30
@@ -338,27 +332,32 @@ int fa0/2
 ip arp inspection vlan 10,20,30
 ```
 
-**Verificar:**
+**Verificar (em cada switch):**
 ```cisco
-show ip dhcp snooping binding   ! Switch0: entrada static p/ 192.168.10.198
+show ip dhcp snooping
+show ip dhcp snooping binding
+show ip arp inspection interfaces
 show ip arp inspection statistics
 ! PCs: ipconfig /renew → ping gateway
 ```
+* Esperado: DHCP Snooping ativo VLANs 10,20,30; apenas uplinks (Fa0/1 SW0, Fa0/1-3 SW1, Fa0/2 SW2) e porta Server0 (Fa0/2 SW0) como Trusted; PCs renovam DHCP e pingam gateway sem drops ARP
 
 ---
 
 ## 7. Server0 — AAA/RADIUS + DNS
 
-> ✅ **IP Estático já configurado no passo 6** (pré-requisito para binding estático)
+> ✅ **IP Estático já configurado no passo 6** (pré-requisito para DAI trust)
 
-**DNS:** A Record `cinel.local` → 192.168.10.198
+**Configuração via GUI do Packet Tracer (Services tab):**
 
-**AAA/RADIUS Clients:**
-| Switch | SVI VLAN30 IP | Secret |
-|--------|---------------|--------|
-| Switch0 | 192.168.10.194/29 | cinel |
-| Switch1 | 192.168.10.195/29 | cinel |
-| Switch2 | 192.168.10.196/29 | cinel |
+**DNS:** ON → A Record `cinel.local` → 192.168.10.198
+
+**AAA/RADIUS:** ON
+| Client | IP | Secret | Type |
+|--------|-----|--------|------|
+| Switch0 | 192.168.10.194 | cinel | Radius |
+| Switch1 | 192.168.10.195 | cinel | Radius |
+| Switch2 | 192.168.10.196 | cinel | Radius |
 
 **Users:** pc0/cinel, pc1/cinel, pc2/cinel
 
@@ -477,8 +476,8 @@ show startup-config
 |---------|----------|
 | `show vtp status` | SWL3=Server, SW0/1/2=Client, rev igual |
 | `show interfaces trunk` | Native=40, DTP=Off |
-| `show ip dhcp binding` (R0) | Leases VLAN10 /25, VLAN20 /26 |
-| `show ip dhcp snooping binding` | SW0: static 192.168.10.198; PCs: dynamic |
+| `show ip dhcp binding` (R0) | Leases VLAN10 /25, VLAN20 /26, VLAN30 /29 |
+| `show ip dhcp snooping binding` | Entradas dinâmicas para PCs; sem entrada static (uso trust) |
 | `show ip arp inspection statistics` | Forwarded > 0, Dropped = 0 |
 | `show port-security` | SW0 Fa0/3=shutdown, SW1 Fa0/4=protect, SW2 Fa0/1=restrict |
 | `show dot1x all` | Auth State=AUTHORIZED |
@@ -487,20 +486,32 @@ show startup-config
 
 ---
 
-## Apêndice — Binding Estático (Referência)
+## Apêndice — ARP Inspection Trust (Referência)
 
 ```cisco
 ! 0. PRÉ-REQUISITO: IP estático no Server0 (Desktop > IP Config > Static)
 !     IP 192.168.10.198/29, GW 192.168.10.193, DNS 192.168.10.198
 !     Server0 → ping 192.168.10.193
 
-! 1. MAC do Server0
-Switch0# show mac address-table interface FastEthernet 0/2
+! 1. DHCP Snooping + DAI trust nas portas de uplink e Server0
+ip dhcp snooping
+ip dhcp snooping vlan 10,20,30
+no ip dhcp snooping information option
 
-! 2. Binding estático
-Switch0(config)# ip dhcp snooping binding <MAC> vlan 30 192.168.10.198 interface FastEthernet 0/2 expiry infinite
+! Uplinks (trust ambos):
+int <uplink-port>
+ ip dhcp snooping trust
+ ip arp inspection trust
 
-! 3. Verificar
-Switch0# show ip dhcp snooping binding
-! Tipo=static, Lease=infinite
+! Porta Server0 (apenas ARP trust):
+int fa0/2
+ ip arp inspection trust
+
+! Ativar DAI:
+ip arp inspection vlan 10,20,30
+
+! 2. Verificar
+show ip arp inspection interfaces
+show ip arp inspection statistics
 ```
+* Esperado: Uplinks e Fa0/2 (Server0) = Trusted; portas PCs = Untrusted; Forwarded > 0, Dropped = 0
