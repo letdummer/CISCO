@@ -1,4 +1,4 @@
-# Guia de Configuração — SWL3, VLSM, VTP, DHCP no Router, Segurança L2 (Snooping/DAI/Port-Security), SSH AAA e 802.1x
+# Guia de Configuração — SWL3, VLSM, VTP, DHCP no Router, Segurança L2 (Snooping/DAI/Port-Security), 802.1x e Hardening Final
 
 ## Índice
 
@@ -7,12 +7,13 @@
    - [Tópico 1 — Configurar Trunks e Desativar DTP](#-tópico-1--configurar-trunks-e-desativar-dtp)
    - [Tópico 2 — Configurar VTP (SWL3 Server / Switches L2 Clients)](#-tópico-2--configurar-vtp-swl3-server--switches-l2-clients)
    - [Tópico 3 — Portas de Acesso, Port-Security e Desativar DTP](#-tópico-3--portas-de-acesso-port-security-e-desativar-dtp)
-   - [Tópico 4 — SWL3: Senhas, SVIs (VLSM), Roteamento e DHCP Relay](#-tópico-4--swl3-senhas-svis-vlsm-roteamento-e-dhcp-relay)
-   - [Tópico 5 — Router0: Ligação /30, DHCP Server, Rotas e SSH com AAA Local](#-tópico-5--router0-ligação-30-dhcp-server-rotas-e-ssh-com-aaa-local)
+   - [Tópico 4 — SWL3: SVIs (VLSM), Roteamento e DHCP Relay](#-tópico-4--swl3-svis-vlsm-roteamento-e-dhcp-relay)
+   - [Tópico 5 — Router0: Ligação /30, DHCP Server e Rotas Estáticas](#-tópico-5--router0-ligação-30-dhcp-server-e-rotas-estáticas)
    - [Tópico 6 — Segurança L2: DHCP Snooping e Dynamic ARP Inspection (DAI)](#-tópico-6--segurança-l2-dhcp-snooping-e-dynamic-arp-inspection-dai)
    - [Tópico 7 — Server0: AAA/RADIUS, 802.1x e DNS (cinel.local)](#-tópico-7--server0-aaaradius-8021x-e-dns-cinellocal)
    - [Tópico 8 — Controlo de Acesso à Rede 802.1x](#-tópico-8--controlo-de-acesso-à-rede-8021x)
-   - [Tópico 9 — Verificações e Testes Finais](#-tópico-9--verificações-e-testes-finais)
+   - [Tópico 9 — Hardening Final: Senhas de Acesso e SSH com AAA Local](#-tópico-9--hardening-final-senhas-de-acesso-e-ssh-com-aaa-local)
+   - [Tópico 10 — Verificações e Testes Finais](#-tópico-10--verificações-e-testes-finais)
 3. [Checklist Rápido](#3-checklist-rápido)
 
 ---
@@ -88,6 +89,8 @@ Ordenando os requisitos do maior para o menor número de hosts:
 | `PC0` | `Fa0` (VLAN 10) | **DHCP** (Router0) | `192.168.10.2–126` | `255.255.255.128` (`/25`) | `192.168.10.1` |
 | `PC1` | `Fa0` (VLAN 20) | **DHCP** (Router0) | `192.168.10.130–190` | `255.255.255.192` (`/26`) | `192.168.10.129` |
 | `PC2` | `Fa0` (VLAN 20) | **DHCP** (Router0) | `192.168.10.130–190` | `255.255.255.192` (`/26`) | `192.168.10.129` |
+
+> 💡 **Boa Prática de Laboratório (Cisco Packet Tracer):** Todas as configurações de **senhas locais (`enable secret`, `line console 0`) e acesso remoto (`SSH` / `AAA local`)** foram agrupadas no **Tópico 9 (Hardening Final)**. Isso evita bloqueios acidentais durante o *troubleshooting*, permite alternar rapidamente entre abas de dispositivos sem redigitar senhas e garante que a conectividade L2/L3 já esteja 100% validada antes de restringir o acesso administrativo.
 
 ---
 
@@ -278,18 +281,11 @@ Switch2(config-if)# exit
 
 ---
 
-## » Tópico 4 — SWL3: Senhas, SVIs (VLSM), Roteamento e DHCP Relay
+## » Tópico 4 — SWL3: SVIs (VLSM), Roteamento e DHCP Relay
 
-> Como o **DHCP está configurado no `Router0`** (`1.1.1.1`), as SVIs das VLANs `10`, `20` e `30` no `SWL3` precisam do comando `ip helper-address 1.1.1.1` para encaminhar os pedidos DHCP (broadcast) em unicast até ao `Router0`.
+> Como o **DHCP está configurado no `Router0`** (`1.1.1.1`), as SVIs das VLANs `10`, `20` e `30` no `SWL3` precisam do comando `ip helper-address 1.1.1.1` para encaminhar os pedidos DHCP (broadcast) em unicast até ao `Router0`. *(As senhas de consola e modo privilegiado do SWL3 serão aplicadas no Tópico 9).*
 
 ```bash
-SWL3(config)# enable secret cinel
-SWL3(config)# line console 0
-SWL3(config-line)# password cisco
-SWL3(config-line)# login
-SWL3(config-line)# logging synchronous
-SWL3(config-line)# exit
-
 ! Ativar roteamento IP no SWL3
 SWL3(config)# ip routing
 
@@ -327,7 +323,9 @@ SWL3(config)# ip route 0.0.0.0 0.0.0.0 1.1.1.1
 
 ---
 
-## » Tópico 5 — Router0: Ligação /30, DHCP Server, Rotas e SSH com AAA Local
+## » Tópico 5 — Router0: Ligação /30, DHCP Server e Rotas Estáticas
+
+> *(A configuração de senhas e SSH com AAA local do `Router0` será aplicada no Tópico 9).*
 
 ### 5.1 — Interface `Gig0/1` e Rotas Estáticas para as Sub-redes VLSM
 
@@ -335,12 +333,11 @@ SWL3(config)# ip route 0.0.0.0 0.0.0.0 1.1.1.1
 Router> enable
 Router# configure terminal
 Router(config)# hostname Router0
-Router(config)# enable secret cinel
 
-Router(config)# interface gigabitEthernet 0/1
-Router(config-if)# ip address 1.1.1.1 255.255.255.252
-Router(config-if)# no shutdown
-Router(config-if)# exit
+Router0(config)# interface gigabitEthernet 0/1
+Router0(config-if)# ip address 1.1.1.1 255.255.255.252
+Router0(config-if)# no shutdown
+Router0(config-if)# exit
 
 ! Rotas de retorno para as sub-redes VLSM via SWL3 (1.1.1.2)
 Router0(config)# ip route 192.168.10.0 255.255.255.128 1.1.1.2
@@ -351,10 +348,10 @@ Router0(config)# ip route 192.168.10.192 255.255.255.248 1.1.1.2
 ### 5.2 — Configuração dos Pools DHCP no `Router0`
 
 ```bash
-! Excluir gateways e IPs estáticos (como o Server0)
+! Excluir gateways e IPs estáticos (como o Server0 e futuras SVIs RADIUS dos switches)
 Router0(config)# ip dhcp excluded-address 192.168.10.1
 Router0(config)# ip dhcp excluded-address 192.168.10.129
-Router0(config)# ip dhcp excluded-address 192.168.10.193
+Router0(config)# ip dhcp excluded-address 192.168.10.193 192.168.10.196
 Router0(config)# ip dhcp excluded-address 192.168.10.198
 
 ! Pool VLAN 10 (/25)
@@ -382,32 +379,6 @@ Router0(dhcp-config)# domain-name cinel.local
 Router0(dhcp-config)# exit
 ```
 
-### 5.3 — SSH no `Router0` com AAA Local
-
-```bash
-Router0(config)# ip domain-name cinel.local
-Router0(config)# username admin privilege 15 secret cinel
-
-! Ativar AAA local para autenticação e autorização
-Router0(config)# aaa new-model
-Router0(config)# aaa authentication login SSH_LOCAL local
-Router0(config)# aaa authorization exec default local
-
-! Gerar chave RSA e forçar SSHv2
-Router0(config)# crypto key generate rsa
-! Escolher tamanho: 2048
-Router0(config)# ip ssh version 2
-
-! Aplicar nas linhas VTY
-Router0(config)# line vty 0 4
-Router0(config-line)# login authentication SSH_LOCAL
-Router0(config-line)# transport input ssh
-Router0(config-line)# exec-timeout 5 0
-Router0(config-line)# logging synchronous
-Router0(config-line)# exit
-Router0# write memory
-```
-
 ---
 
 ## » Tópico 6 — Segurança L2: DHCP Snooping e Dynamic ARP Inspection (DAI)
@@ -415,7 +386,7 @@ Router0# write memory
 > **Regra de ouro:**
 > 1. O **DHCP Snooping** deve ser ativado primeiro (constrói a tabela *DHCP Snooping Binding Table*, usada pelo DAI para validar pacotes ARP).
 > 2. Todas as portas de **uplink/trunk** por onde passam respostas DHCP (`DHCPOFFER`/`DHCPACK`) e tráfego ARP vindo do `SWL3`/`Router0` devem ser marcadas como **`trust`**. As portas de acesso ficam **`untrusted`** por omissão.
-> 3. Como o `Server0` (`192.168.10.198`) tem **IP estático** na VLAN 30, deve criar-se uma **ARP ACL estática** para ele no `Switch0` (ou ativar DAI nas VLANs 10, 20 e 30 com exceção/ACL para o `Server0`).
+> 3. Como o `Server0` (`192.168.10.198`) tem **IP estático** na VLAN 30, deve criar-se uma **ARP ACL estática** para ele no `Switch0`.
 
 ### 6.1 — Configurar nos Switches de Acesso (`Switch0`, `Switch1`, `Switch2`)
 
@@ -491,18 +462,13 @@ Configure no **Server0** (via interface gráfica do Packet Tracer):
 
 ### 7.3 — Serviço AAA / RADIUS (`Services > AAA > ON`)
 
-> ⚠️ **Atenção no Packet Tracer:** Switches Cisco 2960 são puramente Layer 2 e não têm interfaces com endereço IP (exceto se configurarem uma SVI). Para que o `Switch0`, `Switch1` e `Switch2` consigam comunicar por UDP/RADIUS com o `Server0` (`192.168.10.198`), atribua uma **SVI de gestão na VLAN 30** a cada switch 2960 (dentro da gama `/29`, ex.: `.194`, `.195`, `.196`, e exclua esses IPs no DHCP do `Router0`).
+> ⚠️ **Atenção no Packet Tracer:** Switches Cisco 2960 são puramente Layer 2 e não têm interfaces com endereço IP (exceto se configurarem uma SVI). Para que o `Switch0`, `Switch1` e `Switch2` consigam comunicar por UDP/RADIUS com o `Server0` (`192.168.10.198`), atribua uma **SVI de gestão na VLAN 30** a cada switch 2960 (dentro da gama `/29`, ex.: `.194`, `.195`, `.196`, já excluídos no Tópico 5.2).
 
 | Switch | SVI VLAN 30 (para origem RADIUS) | Chave Secreta RADIUS |
 |---|---|---|
 | `Switch0` | `192.168.10.194` (`255.255.255.248`) | `cinel` |
 | `Switch1` | `192.168.10.195` (`255.255.255.248`) | `cinel` |
 | `Switch2` | `192.168.10.196` (`255.255.255.248`) | `cinel` |
-
-**No Router0 (excluir os IPs das SVIs dos switches do pool DHCP):**
-```bash
-Router0(config)# ip dhcp excluded-address 192.168.10.194 192.168.10.196
-```
 
 **No Server0 (`Services > AAA`):**
 - **Network Configuration (RADIUS Clients):**
@@ -536,7 +502,6 @@ Switch0(config)# interface fastEthernet 0/3
 Switch0(config-if)# authentication port-control auto
 Switch0(config-if)# dot1x pae authenticator
 Switch0(config-if)# exit
-Switch0# write memory
 ```
 
 ### 8.2 — Switch1 (Autenticador para `PC1` na `Fa0/4`)
@@ -557,7 +522,6 @@ Switch1(config)# interface fastEthernet 0/4
 Switch1(config-if)# authentication port-control auto
 Switch1(config-if)# dot1x pae authenticator
 Switch1(config-if)# exit
-Switch1# write memory
 ```
 
 ### 8.3 — Switch2 (Autenticador para `PC2` na `Fa0/1`)
@@ -578,7 +542,6 @@ Switch2(config)# interface fastEthernet 0/1
 Switch2(config-if)# authentication port-control auto
 Switch2(config-if)# dot1x pae authenticator
 Switch2(config-if)# exit
-Switch2# write memory
 ```
 
 ### 8.4 — Configurar Supplicants nos PCs (`PC0`, `PC1`, `PC2`)
@@ -591,7 +554,79 @@ Em cada PC: `Desktop > IP Configuration` (ativar **DHCP**) e em `Config > FastEt
 
 ---
 
-## » Tópico 9 — Verificações e Testes Finais
+## » Tópico 9 — Hardening Final: Senhas de Acesso e SSH com AAA Local
+
+> **Recomendações para Laboratórios Cisco Packet Tracer:**
+> - Aplicar todas as senhas locais (`enable secret`, `line console 0`) e o acesso remoto (`SSH`) **apenas no final**, depois de validar que VLANs, DHCP, roteamento e 802.1x estão funcionais.
+> - Ativar `service password-encryption` para que senhas em texto claro (como a da consola) fiquem ofuscadas na `running-config`.
+> - Guardar sempre a configuração (`write memory` / `copy running-config startup-config`) em **todos** os equipamentos após o hardening.
+
+### 9.1 — SWL3: Senha de Modo Privilegiado e Consola
+
+```bash
+SWL3(config)# enable secret cinel
+SWL3(config)# service password-encryption
+
+SWL3(config)# line console 0
+SWL3(config-line)# password cisco
+SWL3(config-line)# login
+SWL3(config-line)# logging synchronous
+SWL3(config-line)# exec-timeout 5 0
+SWL3(config-line)# exit
+
+SWL3(config)# exit
+SWL3# write memory
+```
+
+### 9.2 — Router0: Senhas Locais e SSH com AAA Local
+
+```bash
+Router0(config)# enable secret cinel
+Router0(config)# service password-encryption
+
+! Proteção da Consola (recomendado em laboratório)
+Router0(config)# line console 0
+Router0(config-line)# password cisco
+Router0(config-line)# login
+Router0(config-line)# logging synchronous
+Router0(config-line)# exec-timeout 5 0
+Router0(config-line)# exit
+
+! Configurar SSH com AAA Local
+Router0(config)# ip domain-name cinel.local
+Router0(config)# username admin privilege 15 secret cinel
+
+Router0(config)# aaa new-model
+Router0(config)# aaa authentication login SSH_LOCAL local
+Router0(config)# aaa authorization exec default local
+
+Router0(config)# crypto key generate rsa
+! Quando solicitado o tamanho do módulo, digite: 2048
+Router0(config)# ip ssh version 2
+
+Router0(config)# line vty 0 4
+Router0(config-line)# login authentication SSH_LOCAL
+Router0(config-line)# transport input ssh
+Router0(config-line)# exec-timeout 5 0
+Router0(config-line)# logging synchronous
+Router0(config-line)# exit
+
+Router0(config)# exit
+Router0# write memory
+```
+
+### 9.3 — Guardar Configurações nos Switches de Acesso (`Switch0`, `Switch1`, `Switch2`)
+
+```bash
+! Executar em Switch0, Switch1 e Switch2 (opcionalmente aplicar também enable secret cinel e line console 0)
+Switch0# write memory
+Switch1# write memory
+Switch2# write memory
+```
+
+---
+
+## » Tópico 10 — Verificações e Testes Finais
 
 1. **VTP e Trunks:**
    - `show vtp status` (SWL3 como `Server`; Switch0/1/2 como `Client`).
@@ -605,17 +640,17 @@ Em cada PC: `Desktop > IP Configuration` (ativar **DHCP**) e em `Config > FastEt
 4. **802.1x e DNS:**
    - `show dot1x all` nos switches (`Auth State = AUTHORIZED`).
    - `nslookup cinel.local` num PC (deve resolver para `192.168.10.198`).
-5. **SSH com AAA Local no Router0:**
+5. **Hardening, Senhas e SSH com AAA Local:**
+   - Testar acesso à consola do `SWL3` (`cisco`) e modo privilegiado (`cinel`).
    - A partir de um PC, executar `ssh -l admin 1.1.1.1` (password `cinel`).
 
 ---
 
 # 3. Checklist Rápido
 
-- [ ] **SWL3 Senhas:** `enable secret cinel` e `line console 0` com password `cisco`.
 - [ ] **VLSM (`192.168.10.0/24`):** VLAN 10 (`/25`), VLAN 20 (`/26`), VLAN 30 (`/29`).
 - [ ] **VTP & Trunks:** SWL3 em `vtp mode server`, Switch0/1/2 em `vtp mode client`, `switchport trunk native vlan 40` e `switchport nonegotiate` (DTP desativado).
 - [ ] **DHCP no Router0:** 3 pools configurados no `Router0` + `ip helper-address 1.1.1.1` nas SVIs do `SWL3`.
-- [ ] **SSH com AAA Local no Router0:** `aaa new-model`, `aaa authentication login ... local`, SSHv2 ativo.
 - [ ] **Segurança L2:** DHCP Snooping + DAI (`trust` nos uplinks + ACL ARP para `Server0`) + Port-Security (`shutdown`/`sticky`, `protect`/`manual`, `restrict`/`sticky`).
 - [ ] **802.1x & DNS:** RADIUS configurado no `Server0` (`192.168.10.198`), registo A `cinel.local`, 802.1x ativo nas portas de acesso dos PCs.
+- [ ] **Hardening Final (após testes de rede):** Senhas no `SWL3` (`enable secret cinel` e consola `cisco`), `service password-encryption`, SSHv2 com AAA local no `Router0` e `write memory` em todos os dispositivos.
