@@ -4,6 +4,23 @@
 
 ---
 
+## Índice
+
+1. [Topologia e Endereçamento](#topologia-e-endereçamento)
+2. [1. Trunks + DTP Desativado (VLAN 40 nativa)](#1-trunks--dtp-desativado-vlan-40-nativa)
+3. [2. VTP](#2-vtp)
+4. [3. Portas de Acesso + Port-Security](#3-portas-de-acesso--port-security)
+5. [4. SWL3 — SVIs + Roteamento + DHCP Relay](#4-swl3--svis--roteamento--dhcp-relay)
+6. [5. Router0 — WAN + DHCP Server + Rotas](#5-router0--wan--dhcp-server--rotas)
+7. [6. DHCP Snooping + DAI (Binding Estático para Server0)](#6-dhcp-snooping--dai-binding-estático-para-server0)
+8. [7. Server0 — AAA/RADIUS + DNS](#7-server0--aaaradius--dns)
+9. [8. 802.1x (Switch0/1/2)](#8-8021x-switch012)
+10. [9. Hardening (após validar tudo)](#9-hardening-após-validar-tudo)
+11. [10. Verificações Finais](#10-verificações-finais)
+12. [Apêndice — Binding Estático (Referência)](#apêndice--binding-estático-referência)
+
+---
+
 ## Topologia e Endereçamento
 
 | Dispositivo | Modelo | Função |
@@ -213,7 +230,7 @@ ip dhcp pool VLAN10
 ip dhcp pool VLAN20
  network 192.168.10.128 255.255.255.192
  default-router 192.168.10.129
-
+```
 ---
 
 ## 6. DHCP Snooping + DAI (Binding Estático para Server0)
