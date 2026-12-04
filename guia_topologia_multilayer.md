@@ -3,36 +3,46 @@
 ## Índice
 
 1. [Topologia e Planeamento VLSM](#1-topologia-e-planeamento-vlsm)
-2. [Passo a Passo no Cisco IOS](#2-passo-a-passo-no-cisco-ios)
-   - [Tópico 1 — Configurar Trunks e Desativar DTP](#-tópico-1--configurar-trunks-e-desativar-dtp)
-   - [Tópico 2 — Configurar VTP (SWL3 Server / Switches L2 Clients)](#-tópico-2--configurar-vtp-swl3-server--switches-l2-clients)
-   - [Tópico 3 — Portas de Acesso, Port-Security e Desativar DTP](#-tópico-3--portas-de-acesso-port-security-e-desativar-dtp)
-   - [Tópico 4 — SWL3: SVIs (VLSM), Roteamento e DHCP Relay](#-tópico-4--swl3-svis-vlsm-roteamento-e-dhcp-relay)
-   - [Tópico 5 — Router0: Ligação /30, DHCP Server e Rotas Estáticas](#-tópico-5--router0-ligação-30-dhcp-server-e-rotas-estáticas)
-   - [Tópico 6 — Segurança L2: DHCP Snooping e Dynamic ARP Inspection (DAI)](#-tópico-6--segurança-l2-dhcp-snooping-e-dynamic-arp-inspection-dai)
-   - [Tópico 7 — Server0: AAA/RADIUS, 802.1x e DNS (cinel.local)](#-tópico-7--server0-aaaradius-8021x-e-dns-cinellocal)
-   - [Tópico 8 — Controlo de Acesso à Rede 802.1x](#-tópico-8--controlo-de-acesso-à-rede-8021x)
-   - [Tópico 9 — Hardening Final: Senhas de Acesso e SSH com AAA Local](#-tópico-9--hardening-final-senhas-de-acesso-e-ssh-com-aaa-local)
-   - [Tópico 10 — Verificações e Testes Finais](#-tópico-10--verificações-e-testes-finais)
-3. [Checklist Rápido](#3-checklist-rápido)
 
----
+2. [Passo a Passo no Cisco IOS](#2-passo-a-passo-no-cisco-ios)
+
+   * [Tópico 1 — Configurar Trunks e Desativar DTP](#-tópico-1--configurar-trunks-e-desativar-dtp)
+
+   * [Tópico 2 — Configurar VTP (SWL3 Server / Switches L2 Clients)](#-tópico-2--configurar-vtp-swl3-server--switches-l2-clients)
+
+   * [Tópico 3 — Portas de Acesso, Port-Security e Desativar DTP](#-tópico-3--portas-de-acesso-port-security-e-desativar-dtp)
+
+   * [Tópico 4 — SWL3: SVIs (VLSM), Roteamento e DHCP Relay](#-tópico-4--swl3-svis-vlsm-roteamento-e-dhcp-relay)
+
+   * [Tópico 5 — Router0: Ligação /30, DHCP Server e Rotas Estáticas](#-tópico-5--router0-ligação-30-dhcp-server-e-rotas-estáticas)
+
+   * [Tópico 6 — Segurança L2: DHCP Snooping e Dynamic ARP Inspection (DAI)](#-tópico-6--segurança-l2-dhcp-snooping-e-dynamic-arp-inspection-dai)
+
+   * [Tópico 7 — Server0: AAA/RADIUS, 802.1x e DNS (cinel.local)](#-tópico-7--server0-aaaradius-8021x-e-dns-cinellocal)
+
+   * [Tópico 8 — Controlo de Acesso à Rede 802.1x](#-tópico-8--controlo-de-acesso-à-rede-8021x)
+
+   * [Tópico 9 — Hardening Final: Senhas de Acesso e SSH com AAA Local](#-tópico-9--hardening-final-senhas-de-acesso-e-ssh-com-aaa-local)
+
+   * [Tópico 10 — Resumo de Verificações Finais](#-tópico-10--resumo-de-verificações-finais)
+
+3. [Checklist Rápido](#3-checklist-rápido)
 
 # 1. Topologia e Planeamento VLSM
 
 ### » Dispositivos
 
-| Dispositivo | Modelo | Função |
-|---|---|---|
-| `Router0` | Cisco 2901 | Gateway WAN (`1.1.1.0/30`), **Servidor DHCP** para as VLANs e **SSH com AAA Local** |
-| `SWL3` | Cisco 3560-24PS | **Switch Multilayer (Core/L3)** — VTP Server, SVIs (gateways), DHCP Relay e roteamento |
-| `Switch0` | Cisco 2960-24TT | Switch de acesso (esquerda) — VTP Client, PC0, Server0 |
-| `Switch1` | Cisco 2960-24TT | Switch de acesso (centro) — VTP Client, PC1, interliga Switch0, Switch2 e SWL3 |
-| `Switch2` | Cisco 2960-24TT | Switch de acesso (direita) — VTP Client, PC2 |
-| `Server0` | Server-PT | Servidor **AAA / RADIUS (802.1x)** e **DNS** (`cinel.local`), na VLAN 30 |
-| `PC0` | PC-PT | VLAN 10 (DHCP) — Port-Security `shutdown`, 1 MAC `sticky` |
-| `PC1` | PC-PT | VLAN 20 (DHCP) — Port-Security `protect`, 1 MAC `manual` |
-| `PC2` | PC-PT | VLAN 20 (DHCP) — Port-Security `restrict`, 1 MAC `sticky` |
+| Dispositivo | Modelo | Função | 
+| ----- | ----- | ----- | 
+| `Router0` | Cisco 2901 | Gateway WAN (`1.1.1.0/30`), **Servidor DHCP** para as VLANs e **SSH com AAA Local** | 
+| `SWL3` | Cisco 3560-24PS | **Switch Multilayer (Core/L3)** — VTP Server, SVIs (gateways), DHCP Relay e roteamento | 
+| `Switch0` | Cisco 2960-24TT | Switch de acesso (esquerda) — VTP Client, PC0, Server0 | 
+| `Switch1` | Cisco 2960-24TT | Switch de acesso (centro) — VTP Client, PC1, interliga Switch0, Switch2 e SWL3 | 
+| `Switch2` | Cisco 2960-24TT | Switch de acesso (direita) — VTP Client, PC2 | 
+| `Server0` | Server-PT | Servidor **AAA / RADIUS (802.1x)** e **DNS** (`cinel.local`), na VLAN 30 | 
+| `PC0` | PC-PT | VLAN 10 (DHCP) — Port-Security `shutdown`, 1 MAC `sticky` | 
+| `PC1` | PC-PT | VLAN 20 (DHCP) — Port-Security `protect`, 1 MAC `manual` | 
+| `PC2` | PC-PT | VLAN 20 (DHCP) — Port-Security `restrict`, 1 MAC `sticky` | 
 
 ### » Diagrama Físico
 
@@ -67,32 +77,34 @@
 ### » Cálculo VLSM a partir de `192.168.10.0/24`
 
 Ordenando os requisitos do maior para o menor número de hosts:
+
 1. **VLAN 10 (120 hosts):** precisa de $2^7 - 2 = 126$ hosts $\rightarrow$ máscara **`/25`** (`255.255.255.128`).
+
 2. **VLAN 20 (32 hosts):** como $2^5 - 2 = 30 < 32$, precisa de $2^6 - 2 = 62$ hosts $\rightarrow$ máscara **`/26`** (`255.255.255.192`).
+
 3. **VLAN 30 (6 hosts):** precisa de $2^3 - 2 = 6$ hosts $\rightarrow$ máscara **`/29`** (`255.255.255.248`).
+
 4. **VLAN 40 (Nativa / Gestão):** não exige endereços de host nesta topologia (apenas VLAN nativa dos trunks, sem IP atribuído aos switches L2).
 
-| VLAN | Nome | Hosts Req. | Sub-rede (VLSM) | Máscara | Primeiro IP (Gateway SWL3) | Último IP Válido | Broadcast |
-|:---:|:---|:---:|:---|:---|:---|:---|:---|
-| `10` | Usuarios_V10 | 120 | `192.168.10.0/25` | `255.255.255.128` | `192.168.10.1` | `192.168.10.126` | `192.168.10.127` |
-| `20` | Usuarios_V20 | 32 | `192.168.10.128/26` | `255.255.255.192` | `192.168.10.129` | `192.168.10.190` | `192.168.10.191` |
-| `30` | Servidores_AAA | 6 | `192.168.10.192/29` | `255.255.255.248` | `192.168.10.193` | `192.168.10.198` | `192.168.10.199` |
-| `40` | Native | — | *(VLAN Nativa)* | — | — | — | — |
+| VLAN | Nome | Hosts Req. | Sub-rede (VLSM) | Máscara | Primeiro IP (Gateway SWL3) | Último IP Válido | Broadcast | 
+| ----- | ----- | ----- | ----- | ----- | ----- | ----- | ----- | 
+| `10` | Usuarios_V10 | 120 | `192.168.10.0/25` | `255.255.255.128` | `192.168.10.1` | `192.168.10.126` | `192.168.10.127` | 
+| `20` | Usuarios_V20 | 32 | `192.168.10.128/26` | `255.255.255.192` | `192.168.10.129` | `192.168.10.190` | `192.168.10.191` | 
+| `30` | Servidores_AAA | 6 | `192.168.10.192/29` | `255.255.255.248` | `192.168.10.193` | `192.168.10.198` | `192.168.10.199` | 
+| `40` | Native | — | *(VLAN Nativa)* | — | — | — | — | 
 
 ### » Ligação Ponto-a-Ponto (`1.1.1.0/30`) e Endereçamento dos Hosts
 
-| Equipamento | Interface / VLAN | Método | Endereço IP | Máscara | Gateway |
-|---|---|---|---|---|---|
-| `Router0` | `Gig0/1` | Estático | `1.1.1.1` | `255.255.255.252` (`/30`) | — |
-| `SWL3` | `Gig0/1` (routed) | Estático | `1.1.1.2` | `255.255.255.252` (`/30`) | `1.1.1.1` (rota padrão) |
-| `Server0` | `Fa0` (VLAN 30) | Estático | `192.168.10.198` | `255.255.255.248` (`/29`) | `192.168.10.193` |
-| `PC0` | `Fa0` (VLAN 10) | **DHCP** (Router0) | `192.168.10.2–126` | `255.255.255.128` (`/25`) | `192.168.10.1` |
-| `PC1` | `Fa0` (VLAN 20) | **DHCP** (Router0) | `192.168.10.130–190` | `255.255.255.192` (`/26`) | `192.168.10.129` |
-| `PC2` | `Fa0` (VLAN 20) | **DHCP** (Router0) | `192.168.10.130–190` | `255.255.255.192` (`/26`) | `192.168.10.129` |
+| Equipamento | Interface / VLAN | Método | Endereço IP | Máscara | Gateway | 
+| ----- | ----- | ----- | ----- | ----- | ----- | 
+| `Router0` | `Gig0/1` | Estático | `1.1.1.1` | `255.255.255.252` (`/30`) | — | 
+| `SWL3` | `Gig0/1` (routed) | Estático | `1.1.1.2` | `255.255.255.252` (`/30`) | `1.1.1.1` (rota padrão) | 
+| `Server0` | `Fa0` (VLAN 30) | Estático | `192.168.10.198` | `255.255.255.248` (`/29`) | `192.168.10.193` | 
+| `PC0` | `Fa0` (VLAN 10) | **DHCP** (Router0) | `192.168.10.2–126` | `255.255.255.128` (`/25`) | `192.168.10.1` | 
+| `PC1` | `Fa0` (VLAN 20) | **DHCP** (Router0) | `192.168.10.130–190` | `255.255.255.192` (`/26`) | `192.168.10.129` | 
+| `PC2` | `Fa0` (VLAN 20) | **DHCP** (Router0) | `192.168.10.130–190` | `255.255.255.192` (`/26`) | `192.168.10.129` | 
 
 > 💡 **Boa Prática de Laboratório (Cisco Packet Tracer):** Todas as configurações de **senhas locais (`enable secret`, `line console 0`) e acesso remoto (`SSH` / `AAA local`)** foram agrupadas no **Tópico 9 (Hardening Final)**. Isso evita bloqueios acidentais durante o *troubleshooting*, permite alternar rapidamente entre abas de dispositivos sem redigitar senhas e garante que a conectividade L2/L3 já esteja 100% validada antes de restringir o acesso administrativo.
-
----
 
 # 2. Passo a Passo no Cisco IOS
 
@@ -102,7 +114,7 @@ Ordenando os requisitos do maior para o menor número de hosts:
 
 ### 1.1 — SWL3 (Cisco 3560) — Trunk `Fa0/3` para `Switch1`
 
-```bash
+```
 Switch> enable
 Switch# configure terminal
 Switch(config)# hostname SWL3
@@ -117,9 +129,16 @@ SWL3(config-if)# no shutdown
 SWL3(config-if)# exit
 ```
 
+**✅ Como verificar (no `SWL3`):**
+```
+SWL3# show interfaces trunk
+SWL3# show interfaces fastEthernet 0/3 switchport
+```
+* **O que confirmar:** `Mode` em `on`, `Encapsulation` em `802.1q`, `Status` em `trunking`, `Native vlan` igual a `40` e `Negotiation of Trunking: Off` (DTP desativado).
+
 ### 1.2 — Switch0 (`Fa0/1` para `Switch1`)
 
-```bash
+```
 Switch> enable
 Switch# configure terminal
 Switch(config)# hostname Switch0
@@ -133,9 +152,16 @@ Switch0(config-if)# no shutdown
 Switch0(config-if)# exit
 ```
 
+**✅ Como verificar (no `Switch0`):**
+```
+Switch0# show interfaces trunk
+Switch0# show interfaces fastEthernet 0/1 switchport
+```
+* **O que confirmar:** Porta `Fa0/1` em `trunking`, `Native vlan: 40`, VLANs permitidas `10,20,30,40` e `Negotiation of Trunking: Off`.
+
 ### 1.3 — Switch1 (`Fa0/1` para `Switch0`, `Fa0/2` para `Switch2`, `Fa0/3` para `SWL3`)
 
-```bash
+```
 Switch> enable
 Switch# configure terminal
 Switch(config)# hostname Switch1
@@ -149,9 +175,16 @@ Switch1(config-if-range)# no shutdown
 Switch1(config-if-range)# exit
 ```
 
+**✅ Como verificar (no `Switch1`):**
+```
+Switch1# show interfaces trunk
+Switch1# show interfaces fastEthernet 0/1 switchport
+```
+* **O que confirmar:** As três portas (`Fa0/1`, `Fa0/2`, `Fa0/3`) devem surgir listadas em `trunking` com `Native vlan = 40` e sem mensagens de erro *Native VLAN mismatch* na consola.
+
 ### 1.4 — Switch2 (`Fa0/2` para `Switch1`)
 
-```bash
+```
 Switch> enable
 Switch# configure terminal
 Switch(config)# hostname Switch2
@@ -165,7 +198,12 @@ Switch2(config-if)# no shutdown
 Switch2(config-if)# exit
 ```
 
----
+**✅ Como verificar (no `Switch2`):**
+```
+Switch2# show interfaces trunk
+Switch2# show interfaces fastEthernet 0/2 switchport
+```
+* **O que confirmar:** `Fa0/2` em `trunking`, `Native vlan: 40` e `Negotiation of Trunking: Off`.
 
 ## » Tópico 2 — Configurar VTP (SWL3 Server / Switches L2 Clients)
 
@@ -173,7 +211,7 @@ Switch2(config-if)# exit
 
 ### 2.1 — SWL3 (VTP Server + Criação das VLANs)
 
-```bash
+```
 SWL3(config)# vtp mode server
 SWL3(config)# vtp domain cinel.local
 SWL3(config)# vtp password cinel
@@ -195,11 +233,19 @@ SWL3(config-vlan)# name Native
 SWL3(config-vlan)# exit
 ```
 
+**✅ Como verificar (no `SWL3`):**
+```
+SWL3# show vtp status
+SWL3# show vtp password
+SWL3# show vlan brief
+```
+* **O que confirmar:** `VTP Operating Mode: Server`, `VTP Domain Name: cinel.local`, `Configuration Revision` maior que `0` e as VLANs `10`, `20`, `30` e `40` ativas na tabela.
+
 ### 2.2 — Switch0, Switch1 e Switch2 (VTP Clients)
 
 Executar nos três switches (`Switch0`, `Switch1` e `Switch2`):
 
-```bash
+```
 configure terminal
 vtp mode client
 vtp domain cinel.local
@@ -207,15 +253,13 @@ vtp password cinel
 exit
 ```
 
-**Verificar propagação VTP em todos os switches:**
-```bash
+**✅ Como verificar (em `Switch0`, `Switch1` e `Switch2`):**
+```
 show vtp status
 show vlan brief
 show interfaces trunk
 ```
-> Confirme que `Native vlan = 40` em todos os links trunk e que as VLANs `10, 20, 30, 40` surgiram nos clientes.
-
----
+* **O que confirmar:** `VTP Operating Mode: Client`, mesmo `Configuration Revision` que o `SWL3`, presença automática das VLANs `10, 20, 30, 40` em `show vlan brief` e `VLANs allowed and active in management domain` a mostrar `10,20,30,40` nos trunks.
 
 ## » Tópico 3 — Portas de Acesso, Port-Security e Desativar DTP
 
@@ -223,7 +267,7 @@ show interfaces trunk
 
 ### 3.1 — Switch0 (`Fa0/2` para `Server0` | `Fa0/3` para `PC0` com Port-Security `shutdown` + `sticky`)
 
-```bash
+```
 Switch0(config)# interface fastEthernet 0/2
 Switch0(config-if)# description Server0_AAA_DNS
 Switch0(config-if)# switchport mode access
@@ -245,11 +289,20 @@ Switch0(config-if)# no shutdown
 Switch0(config-if)# exit
 ```
 
+**✅ Como verificar (no `Switch0`):**
+```
+Switch0# show vlan brief
+Switch0# show interfaces fastEthernet 0/2 switchport
+Switch0# show port-security interface fastEthernet 0/3
+Switch0# show port-security address
+```
+* **O que confirmar:** `Fa0/2` na VLAN `30` e `Fa0/3` na VLAN `10` (ambas com `Negotiation of Trunking: Off`); `Fa0/3` com `Port Security: Enabled`, `Violation Mode: Shutdown`, `Maximum MAC Addresses: 1` e o MAC do `PC0` aprendido como `SecureSticky` assim que houver tráfego.
+
 ### 3.2 — Switch1 (`Fa0/4` para `PC1` com Port-Security `protect` + `1 mac manual`)
 
 > Antes de aplicar, consulte o endereço MAC do `PC1` (`ipconfig /all` no PC1) e substitua `AAAA.BBBB.CCCC` pelo MAC real.
 
-```bash
+```
 Switch1(config)# interface fastEthernet 0/4
 Switch1(config-if)# description PC1_VLAN20
 Switch1(config-if)# switchport mode access
@@ -263,9 +316,17 @@ Switch1(config-if)# no shutdown
 Switch1(config-if)# exit
 ```
 
+**✅ Como verificar (no `Switch1`):**
+```
+Switch1# show vlan brief
+Switch1# show port-security interface fastEthernet 0/4
+Switch1# show port-security address
+```
+* **O que confirmar:** `Fa0/4` associada à VLAN `20`, `Port Status: Secure-up`, `Violation Mode: Protect`, `Configured MAC Addresses: 1` e o MAC do `PC1` listado como `SecureConfigured` na tabela de endereços seguros.
+
 ### 3.3 — Switch2 (`Fa0/1` para `PC2` com Port-Security `restrict` + `sticky`)
 
-```bash
+```
 Switch2(config)# interface fastEthernet 0/1
 Switch2(config-if)# description PC2_VLAN20
 Switch2(config-if)# switchport mode access
@@ -279,13 +340,19 @@ Switch2(config-if)# no shutdown
 Switch2(config-if)# exit
 ```
 
----
+**✅ Como verificar (no `Switch2`):**
+```
+Switch2# show vlan brief
+Switch2# show port-security interface fastEthernet 0/1
+Switch2# show port-security address
+```
+* **O que confirmar:** `Fa0/1` na VLAN `20`, `Port Security: Enabled`, `Violation Mode: Restrict`, `Sticky MAC Addresses: 1` (após o `PC2` enviar tráfego) e `Negotiation of Trunking: Off`.
 
 ## » Tópico 4 — SWL3: SVIs (VLSM), Roteamento e DHCP Relay
 
 > Como o **DHCP está configurado no `Router0`** (`1.1.1.1`), as SVIs das VLANs `10`, `20` e `30` no `SWL3` precisam do comando `ip helper-address 1.1.1.1` para encaminhar os pedidos DHCP (broadcast) em unicast até ao `Router0`. *(As senhas de consola e modo privilegiado do SWL3 serão aplicadas no Tópico 9).*
 
-```bash
+```
 ! Ativar roteamento IP no SWL3
 SWL3(config)# ip routing
 
@@ -321,7 +388,13 @@ SWL3(config-if)# exit
 SWL3(config)# ip route 0.0.0.0 0.0.0.0 1.1.1.1
 ```
 
----
+**✅ Como verificar (no `SWL3`):**
+```
+SWL3# show ip interface brief
+SWL3# show ip interface vlan 10
+SWL3# show ip route
+```
+* **O que confirmar:** `Vlan10` (`192.168.10.1`), `Vlan20` (`192.168.10.129`) e `Vlan30` (`192.168.10.193`) em estado `up/up`; `Helper address is 1.1.1.1` visível em `show ip interface vlan 10` (e `20`/`30`); as três sub-redes VLSM diretamente ligadas (`C`) e a rota estática padrão (`S* 0.0.0.0/0 via 1.1.1.1`) presentes em `show ip route`. *(Nota: `Gig0/1` ficará `up/up` assim que configurar o `Router0` no próximo passo).*
 
 ## » Tópico 5 — Router0: Ligação /30, DHCP Server e Rotas Estáticas
 
@@ -329,7 +402,7 @@ SWL3(config)# ip route 0.0.0.0 0.0.0.0 1.1.1.1
 
 ### 5.1 — Interface `Gig0/1` e Rotas Estáticas para as Sub-redes VLSM
 
-```bash
+```
 Router> enable
 Router# configure terminal
 Router(config)# hostname Router0
@@ -345,9 +418,20 @@ Router0(config)# ip route 192.168.10.128 255.255.255.192 1.1.1.2
 Router0(config)# ip route 192.168.10.192 255.255.255.248 1.1.1.2
 ```
 
+**✅ Como verificar (no `Router0`):**
+```
+Router0# show ip interface brief
+Router0# show ip route
+Router0# ping 1.1.1.2
+Router0# ping 192.168.10.1
+Router0# ping 192.168.10.129
+Router0# ping 192.168.10.193
+```
+* **O que confirmar:** `GigabitEthernet0/1` com status `up/up` (cabo passa a verde no Packet Tracer), rotas `S` para as três sub-redes VLSM via `1.1.1.2` e resposta (`!!!!!`) nos pings ao `SWL3` (`1.1.1.2`) e aos três gateways das VLANs.
+
 ### 5.2 — Configuração dos Pools DHCP no `Router0`
 
-```bash
+```
 ! Excluir gateways e IPs estáticos (como o Server0 e futuras SVIs RADIUS dos switches)
 Router0(config)# ip dhcp excluded-address 192.168.10.1
 Router0(config)# ip dhcp excluded-address 192.168.10.129
@@ -379,19 +463,28 @@ Router0(dhcp-config)# domain-name cinel.local
 Router0(dhcp-config)# exit
 ```
 
----
+**✅ Como verificar (no `Router0` e nos PCs antes de ativar o 802.1x):**
+```
+Router0# show ip dhcp pool
+Router0# show ip dhcp binding
+```
+* **O que confirmar:** Os 3 pools (`VLAN10`, `VLAN20`, `VLAN30`) mostram a gama correta de endereços e endereços excluídos. Se ativar **DHCP** em `PC0`, `PC1` e `PC2` (`Desktop > IP Configuration > DHCP`), `PC0` deve receber um IP em `192.168.10.2–126` (`/25`) e `PC1`/`PC2` em `192.168.10.130–190` (`/26`), aparecendo listados em `show ip dhcp binding`.
 
 ## » Tópico 6 — Segurança L2: DHCP Snooping e Dynamic ARP Inspection (DAI)
 
 > **Regra de ouro:**
+>
 > 1. O **DHCP Snooping** deve ser ativado primeiro (constrói a tabela *DHCP Snooping Binding Table*, usada pelo DAI para validar pacotes ARP).
+>
 > 2. Todas as portas de **uplink/trunk** por onde passam respostas DHCP (`DHCPOFFER`/`DHCPACK`) e tráfego ARP vindo do `SWL3`/`Router0` devem ser marcadas como **`trust`**. As portas de acesso ficam **`untrusted`** por omissão.
+>
 > 3. Como o `Server0` (`192.168.10.198`) tem **IP estático** na VLAN 30, deve criar-se uma **ARP ACL estática** para ele no `Switch0`.
 
 ### 6.1 — Configurar nos Switches de Acesso (`Switch0`, `Switch1`, `Switch2`)
 
 #### No `Switch0` (uplink trunk: `Fa0/1` | `Server0` estático na `Fa0/2`, VLAN 30)
-```bash
+
+```
 Switch0(config)# ip dhcp snooping
 Switch0(config)# ip dhcp snooping vlan 10,20,30
 Switch0(config)# no ip dhcp snooping information option
@@ -412,7 +505,8 @@ Switch0(config)# ip arp inspection vlan 10,20,30
 ```
 
 #### No `Switch1` (uplinks trunk: `Fa0/1`, `Fa0/2`, `Fa0/3`)
-```bash
+
+```
 Switch1(config)# ip dhcp snooping
 Switch1(config)# ip dhcp snooping vlan 10,20,30
 Switch1(config)# no ip dhcp snooping information option
@@ -426,7 +520,8 @@ Switch1(config)# ip arp inspection vlan 10,20,30
 ```
 
 #### No `Switch2` (uplink trunk: `Fa0/2`)
-```bash
+
+```
 Switch2(config)# ip dhcp snooping
 Switch2(config)# ip dhcp snooping vlan 10,20,30
 Switch2(config)# no ip dhcp snooping information option
@@ -439,54 +534,84 @@ Switch2(config-if)# exit
 Switch2(config)# ip arp inspection vlan 10,20,30
 ```
 
-> 📌 **Nota importante sobre DAI + DHCP:** Os PCs (`PC0`, `PC1`, `PC2`) devem obter IP via DHCP **com o DHCP Snooping ativo** para que o switch registe o par `IP + MAC + VLAN + Porta` na tabela de binding antes de validar os pacotes ARP.
+> 📌 **Nota importante sobre DAI + DHCP:** Os PCs (`PC0`, `PC1`, `PC2`) devem renovar o IP via DHCP (`ipconfig /renew` no Command Prompt do PC) **após** ativar o DHCP Snooping para que cada switch registe o par `IP + MAC + VLAN + Porta` na tabela de binding antes de validar os pacotes ARP.
 
----
+**✅ Como verificar (em `Switch0`, `Switch1` e `Switch2` + teste nos PCs):**
+```
+show ip dhcp snooping
+show ip dhcp snooping binding
+show ip arp inspection interfaces
+show ip arp inspection statistics
+```
+* **O que confirmar:**
+  * `DHCP snooping is enabled` nas VLANs `10,20,30` e `Insertion of option 82 is disabled`.
+  * Apenas as portas trunk estão como `Trusted` (`yes`), enquanto as portas dos PCs (`Fa0/3` no Switch0, `Fa0/4` no Switch1, `Fa0/1` no Switch2) constam como `Untrusted` (`no`).
+  * Após executar `ipconfig /renew` nos PCs, `show ip dhcp snooping binding` lista o MAC e IP atribuídos a cada PC local e `ping` aos gateways (`192.168.10.1` e `192.168.10.129`) funciona sem bloqueios ARP (`Forwarded` incrementa em `show ip arp inspection statistics`).
 
 ## » Tópico 7 — Server0: AAA/RADIUS, 802.1x e DNS (cinel.local)
 
 Configure no **Server0** (via interface gráfica do Packet Tracer):
 
 ### 7.1 — IP Estático (`Desktop > IP Configuration`)
-| Campo | Valor |
-|---|---|
-| IP Address | `192.168.10.198` |
-| Subnet Mask | `255.255.255.248` |
-| Default Gateway | `192.168.10.193` |
-| DNS Server | `192.168.10.198` |
+
+| Campo | Valor | 
+| ----- | ----- | 
+| IP Address | `192.168.10.198` | 
+| Subnet Mask | `255.255.255.248` | 
+| Default Gateway | `192.168.10.193` | 
+| DNS Server | `192.168.10.198` | 
 
 ### 7.2 — Serviço DNS (`Services > DNS > ON`)
-| Nome | Tipo | Endereço IP |
-|---|---|---|
-| `cinel.local` | `A Record` | `192.168.10.198` |
+
+| Nome | Tipo | Endereço IP | 
+| ----- | ----- | ----- | 
+| `cinel.local` | `A Record` | `192.168.10.198` | 
 
 ### 7.3 — Serviço AAA / RADIUS (`Services > AAA > ON`)
 
 > ⚠️ **Atenção no Packet Tracer:** Switches Cisco 2960 são puramente Layer 2 e não têm interfaces com endereço IP (exceto se configurarem uma SVI). Para que o `Switch0`, `Switch1` e `Switch2` consigam comunicar por UDP/RADIUS com o `Server0` (`192.168.10.198`), atribua uma **SVI de gestão na VLAN 30** a cada switch 2960 (dentro da gama `/29`, ex.: `.194`, `.195`, `.196`, já excluídos no Tópico 5.2).
 
-| Switch | SVI VLAN 30 (para origem RADIUS) | Chave Secreta RADIUS |
-|---|---|---|
-| `Switch0` | `192.168.10.194` (`255.255.255.248`) | `cinel` |
-| `Switch1` | `192.168.10.195` (`255.255.255.248`) | `cinel` |
-| `Switch2` | `192.168.10.196` (`255.255.255.248`) | `cinel` |
+| Switch | SVI VLAN 30 (para origem RADIUS) | Chave Secreta RADIUS | 
+| ----- | ----- | ----- | 
+| `Switch0` | `192.168.10.194` (`255.255.255.248`) | `cinel` | 
+| `Switch1` | `192.168.10.195` (`255.255.255.248`) | `cinel` | 
+| `Switch2` | `192.168.10.196` (`255.255.255.248`) | `cinel` | 
 
 **No Server0 (`Services > AAA`):**
-- **Network Configuration (RADIUS Clients):**
-  - `Switch0`: IP `192.168.10.194`, Secret `cinel`, Server Type `Radius`
-  - `Switch1`: IP `192.168.10.195`, Secret `cinel`, Server Type `Radius`
-  - `Switch2`: IP `192.168.10.196`, Secret `cinel`, Server Type `Radius`
-- **User Setup:**
-  - `pc0` / password `cinel`
-  - `pc1` / password `cinel`
-  - `pc2` / password `cinel`
 
----
+* **Network Configuration (RADIUS Clients):**
+
+  * `Switch0`: IP `192.168.10.194`, Secret `cinel`, Server Type `Radius`
+
+  * `Switch1`: IP `192.168.10.195`, Secret `cinel`, Server Type `Radius`
+
+  * `Switch2`: IP `192.168.10.196`, Secret `cinel`, Server Type `Radius`
+
+* **User Setup:**
+
+  * `pc0` / password `cinel`
+
+  * `pc1` / password `cinel`
+
+  * `pc2` / password `cinel`
+
+**✅ Como verificar (no `Server0` e num PC):**
+```
+! No Command Prompt do Server0:
+ipconfig
+ping 192.168.10.193
+ping 1.1.1.1
+
+! No Command Prompt de um PC (com DNS 192.168.10.198):
+nslookup cinel.local
+```
+* **O que confirmar:** `Server0` responde ao gateway (`192.168.10.193`) e ao `Router0` (`1.1.1.1`), e o comando `nslookup cinel.local` devolve `Address: 192.168.10.198`.
 
 ## » Tópico 8 — Controlo de Acesso à Rede 802.1x
 
 ### 8.1 — Switch0 (Autenticador para `PC0` na `Fa0/3`)
 
-```bash
+```
 Switch0(config)# interface vlan 30
 Switch0(config-if)# ip address 192.168.10.194 255.255.255.248
 Switch0(config-if)# no shutdown
@@ -506,7 +631,7 @@ Switch0(config-if)# exit
 
 ### 8.2 — Switch1 (Autenticador para `PC1` na `Fa0/4`)
 
-```bash
+```
 Switch1(config)# interface vlan 30
 Switch1(config-if)# ip address 192.168.10.195 255.255.255.248
 Switch1(config-if)# no shutdown
@@ -526,7 +651,7 @@ Switch1(config-if)# exit
 
 ### 8.3 — Switch2 (Autenticador para `PC2` na `Fa0/1`)
 
-```bash
+```
 Switch2(config)# interface vlan 30
 Switch2(config-if)# ip address 192.168.10.196 255.255.255.248
 Switch2(config-if)# no shutdown
@@ -547,23 +672,40 @@ Switch2(config-if)# exit
 ### 8.4 — Configurar Supplicants nos PCs (`PC0`, `PC1`, `PC2`)
 
 Em cada PC: `Desktop > IP Configuration` (ativar **DHCP**) e em `Config > FastEthernet0 > 802.1X Security`:
-- Marcar **Use 802.1X Security** (Authentication: `MD5`)
-- **PC0:** Username `pc0`, Password `cinel`
-- **PC1:** Username `pc1`, Password `cinel`
-- **PC2:** Username `pc2`, Password `cinel`
 
----
+* Marcar **Use 802.1X Security** (Authentication: `MD5`)
+
+* **PC0:** Username `pc0`, Password `cinel`
+
+* **PC1:** Username `pc1`, Password `cinel`
+
+* **PC2:** Username `pc2`, Password `cinel`
+
+**✅ Como verificar (em `Switch0`, `Switch1`, `Switch2` e nos PCs):**
+```
+! Em cada switch:
+ping 192.168.10.198
+show dot1x all
+show dot1x interface fastEthernet 0/3   ! (no Switch0; Fa0/4 no Switch1; Fa0/1 no Switch2)
+show aaa servers
+```
+* **O que confirmar:**
+  * Cada switch consegue fazer `ping` ao servidor RADIUS (`192.168.10.198`).
+  * Antes de ativar o 802.1x no PC, o estado aparece como `Unauthorized` e o PC não recebe IP por DHCP; após ativar o 802.1x no PC com as credenciais corretas, `Port Status` muda para `Authorized` (`PAE = AUTHENTICATOR`) e o PC renova o IP via DHCP (`ipconfig /renew`).
 
 ## » Tópico 9 — Hardening Final: Senhas de Acesso e SSH com AAA Local
 
 > **Recomendações para Laboratórios Cisco Packet Tracer:**
-> - Aplicar todas as senhas locais (`enable secret`, `line console 0`) e o acesso remoto (`SSH`) **apenas no final**, depois de validar que VLANs, DHCP, roteamento e 802.1x estão funcionais.
-> - Ativar `service password-encryption` para que senhas em texto claro (como a da consola) fiquem ofuscadas na `running-config`.
-> - Guardar sempre a configuração (`write memory` / `copy running-config startup-config`) em **todos** os equipamentos após o hardening.
+>
+> * Aplicar todas as senhas locais (`enable secret`, `line console 0`) e o acesso remoto (`SSH`) **apenas no final**, depois de validar que VLANs, DHCP, roteamento e 802.1x estão funcionais.
+>
+> * Ativar `service password-encryption` para que senhas em texto claro (como a da consola) fiquem ofuscadas na `running-config`.
+>
+> * Guardar sempre a configuração (`write memory` / `copy running-config startup-config`) em **todos** os equipamentos após o hardening.
 
 ### 9.1 — SWL3: Senha de Modo Privilegiado e Consola
 
-```bash
+```
 SWL3(config)# enable secret cinel
 SWL3(config)# service password-encryption
 
@@ -578,9 +720,17 @@ SWL3(config)# exit
 SWL3# write memory
 ```
 
+**✅ Como verificar (no `SWL3`):**
+```
+SWL3# show running-config | include enable|password
+SWL3# disable
+SWL3> exit
+```
+* **O que confirmar:** `enable secret` aparece cifrado (`5 $1$...`), a senha da consola aparece encriptada (`7 ...`) e, ao sair completamente (`exit`) e voltar a clicar na CLI do `SWL3`, pede primeiro a senha da consola (`cisco`) e depois do modo privilegiado (`cinel`).
+
 ### 9.2 — Router0: Senhas Locais e SSH com AAA Local
 
-```bash
+```
 Router0(config)# enable secret cinel
 Router0(config)# service password-encryption
 
@@ -615,18 +765,34 @@ Router0(config)# exit
 Router0# write memory
 ```
 
+**✅ Como verificar (no `Router0` e a partir de um PC):**
+```
+! No Router0:
+Router0# show ip ssh
+Router0# show ssh
+Router0# show running-config | section line vty
+
+! No Command Prompt de um PC (ex.: PC0):
+ssh -l admin 1.1.1.1
+```
+* **O que confirmar:** `show ip ssh` mostra `SSH Enabled - version 2.0`, `line vty 0 4` apresenta `transport input ssh` e `login authentication SSH_LOCAL`, e o acesso remoto via `ssh -l admin 1.1.1.1` (senha `cinel`) entra diretamente no modo privilegiado (`Router0#`) graças à autorização AAA.
+
 ### 9.3 — Guardar Configurações nos Switches de Acesso (`Switch0`, `Switch1`, `Switch2`)
 
-```bash
+```
 ! Executar em Switch0, Switch1 e Switch2 (opcionalmente aplicar também enable secret cinel e line console 0)
 Switch0# write memory
 Switch1# write memory
 Switch2# write memory
 ```
 
----
+**✅ Como verificar (em `Switch0`, `Switch1` e `Switch2`):**
+```
+show startup-config
+```
+* **O que confirmar:** A configuração guardada na NVRAM contém todas as VLANs/SVIs, trunks, port-security, DHCP snooping, DAI e 802.1x sem erros de gravação.
 
-## » Tópico 10 — Verificações e Testes Finais
+## » Tópico 10 — Resumo de Verificações Finais
 
 1. **VTP e Trunks:**
    - `show vtp status` (SWL3 como `Server`; Switch0/1/2 como `Client`).
@@ -644,13 +810,16 @@ Switch2# write memory
    - Testar acesso à consola do `SWL3` (`cisco`) e modo privilegiado (`cinel`).
    - A partir de um PC, executar `ssh -l admin 1.1.1.1` (password `cinel`).
 
----
-
 # 3. Checklist Rápido
 
-- [ ] **VLSM (`192.168.10.0/24`):** VLAN 10 (`/25`), VLAN 20 (`/26`), VLAN 30 (`/29`).
-- [ ] **VTP & Trunks:** SWL3 em `vtp mode server`, Switch0/1/2 em `vtp mode client`, `switchport trunk native vlan 40` e `switchport nonegotiate` (DTP desativado).
-- [ ] **DHCP no Router0:** 3 pools configurados no `Router0` + `ip helper-address 1.1.1.1` nas SVIs do `SWL3`.
-- [ ] **Segurança L2:** DHCP Snooping + DAI (`trust` nos uplinks + ACL ARP para `Server0`) + Port-Security (`shutdown`/`sticky`, `protect`/`manual`, `restrict`/`sticky`).
-- [ ] **802.1x & DNS:** RADIUS configurado no `Server0` (`192.168.10.198`), registo A `cinel.local`, 802.1x ativo nas portas de acesso dos PCs.
-- [ ] **Hardening Final (após testes de rede):** Senhas no `SWL3` (`enable secret cinel` e consola `cisco`), `service password-encryption`, SSHv2 com AAA local no `Router0` e `write memory` em todos os dispositivos.
+* \[ \] **VLSM (`192.168.10.0/24`):** VLAN 10 (`/25`), VLAN 20 (`/26`), VLAN 30 (`/29`).
+
+* \[ \] **VTP & Trunks:** SWL3 em `vtp mode server`, Switch0/1/2 em `vtp mode client`, `switchport trunk native vlan 40` e `switchport nonegotiate` (DTP desativado).
+
+* \[ \] **DHCP no Router0:** 3 pools configurados no `Router0` + `ip helper-address 1.1.1.1` nas SVIs do `SWL3`.
+
+* \[ \] **Segurança L2:** DHCP Snooping + DAI (`trust` nos uplinks + ACL ARP para `Server0`) + Port-Security (`shutdown`/`sticky`, `protect`/`manual`, `restrict`/`sticky`).
+
+* \[ \] **802.1x & DNS:** RADIUS configurado no `Server0` (`192.168.10.198`), registo A `cinel.local`, 802.1x ativo nas portas de acesso dos PCs.
+
+* \[ \] **Hardening Final (após testes de rede):** Senhas no `SWL3` (`enable secret cinel` e consola `cisco`), `service password-encryption`, SSHv2 com AAA local no `Router0` e `write memory` em todos os dispositivos.
