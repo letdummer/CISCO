@@ -7,16 +7,16 @@
 ## Índice
 
 1. [Topologia e Endereçamento](#topologia-e-endereçamento)
-2. [Trunks + DTP Desativado (VLAN 40 nativa)](#1-trunks--dtp-desativado-vlan-40-nativa)
-3. [VTP](#2-vtp)
-4. [Portas de Acesso + Port-Security](#3-portas-de-acesso--port-security)
-5. [SWL3 — SVIs + Roteamento + DHCP Relay](#4-swl3--svis--roteamento--dhcp-relay)
-6. [Router0 — WAN + DHCP Server + Rotas](#5-router0--wan--dhcp-server--rotas)
-7. [DHCP Snooping + DAI (ARP Inspection Trust no Server0)](#6-dhcp-snooping--dai-arp-inspection-trust-no-server0)
-8. [Server0 — AAA/RADIUS + DNS](#7-server0--aaaradius--dns)
-9. [802.1x (Switch0/1/2)](#8-8021x-switch012)
-10. [Hardening (após validar tudo)](#9-hardening-após-validar-tudo)
-11. [Verificações Finais](#10-verificações-finais)
+2. [1. Trunks + DTP Desativado (VLAN 40 nativa)](#1-trunks--dtp-desativado-vlan-40-nativa)
+3. [2. VTP](#2-vtp)
+4. [3. Portas de Acesso + Port-Security](#3-portas-de-acesso--port-security)
+5. [4. SWL3 — SVIs + Roteamento + DHCP Relay](#4-swl3--svis--roteamento--dhcp-relay)
+6. [5. Router0 — WAN + DHCP Server + Rotas](#5-router0--wan--dhcp-server--rotas)
+7. [6. DHCP Snooping + DAI (ARP Inspection Trust no Server0)](#6-dhcp-snooping--dai-arp-inspection-trust-no-server0)
+8. [7. Server0 — AAA/RADIUS + DNS](#7-server0--aaaradius--dns)
+9. [8. 802.1x (Switch0/1/2)](#8-8021x-switch012)
+10. [9. Hardening (após validar tudo)](#9-hardening-após-validar-tudo)
+11. [10. Verificações Finais](#10-verificações-finais)
 12. [Apêndice — ARP Inspection Trust (Referência)](#apêndice--arp-inspection-trust-referência)
 
 ---
@@ -350,25 +350,16 @@ show ip arp inspection statistics
 
 **Configuração via GUI do Packet Tracer (Services tab):**
 
-**1) DNS:** ON → A Record `cinel.local` → 192.168.10.198
+**DNS:** ON → A Record `cinel.local` → 192.168.10.198
 
-**2)No Server:**
-
-`Services -> PRP -> Enable`
-
-**3) AAA/RADIUS:** ON
+**AAA/RADIUS:** ON
 | Client | IP | Secret | Type |
 |--------|-----|--------|------|
 | Switch0 | 192.168.10.194 | cinel | Radius |
 | Switch1 | 192.168.10.195 | cinel | Radius |
 | Switch2 | 192.168.10.196 | cinel | Radius |
 
-**4) Users:** pc0/cinel, pc1/cinel, pc2/cinel
-
-**5) Nos PCs:**
-
-`Desktop -> IP Configuration -> 802.1x`
-
+**Users:** pc0/cinel, pc1/cinel, pc2/cinel
 
 **Verificar (no Server0 e PCs):**
 ```cisco
@@ -386,11 +377,12 @@ nslookup cinel.local
 
 ## 8. 802.1x (Switch0/1/2)
 
-**Cada switch:**
+### Switch0 (PC0 em Fa0/3, SVI .194)
 ```cisco
 int vlan 30
- ip address 192.168.10.<194|195|196> 255.255.255.248
+ ip address 192.168.10.194 255.255.255.248
  no shut
+exit
 ip default-gateway 192.168.10.193
 
 aaa new-model
@@ -398,21 +390,73 @@ radius-server host 192.168.10.198 key cinel
 aaa authentication dot1x default group radius
 dot1x system-auth-control
 
-! Porta do PC:
-int fa0/<3|4|1>
+int fa0/3
  authentication port-control auto
  dot1x pae authenticator
+exit
 ```
 
-**PCs:** Desktop > IP Config > DHCP + Config > 802.1X > MD5 > user/pass
-
-**Verificar (em cada switch e PCs):**
+### Switch1 (PC1 em Fa0/4, SVI .195)
 ```cisco
-! Em cada switch:
+int vlan 30
+ ip address 192.168.10.195 255.255.255.248
+ no shut
+exit
+ip default-gateway 192.168.10.193
+
+aaa new-model
+radius-server host 192.168.10.198 key cinel
+aaa authentication dot1x default group radius
+dot1x system-auth-control
+
+int fa0/4
+ authentication port-control auto
+ dot1x pae authenticator
+exit
+```
+
+### Switch2 (PC2 em Fa0/1, SVI .196)
+```cisco
+int vlan 30
+ ip address 192.168.10.196 255.255.255.248
+ no shut
+exit
+ip default-gateway 192.168.10.193
+
+aaa new-model
+radius-server host 192.168.10.198 key cinel
+aaa authentication dot1x default group radius
+dot1x system-auth-control
+
+int fa0/1
+ authentication port-control auto
+ dot1x pae authenticator
+exit
+```
+
+**PCs (supplicants):** Desktop > IP Config > DHCP + Config > FastEthernet0 > 802.1X Security > MD5
+| PC | Username | Password |
+|----|----------|----------|
+| PC0 | pc0 | cinel |
+| PC1 | pc1 | cinel |
+| PC2 | pc2 | cinel |
+
+**Verificar (em cada switch):**
+```cisco
+! Switch0:
 ping 192.168.10.198
+show dot1x interface fa0/3
 show dot1x all
-show dot1x interface fa0/3   ! (SW0) / fa0/4 (SW1) / fa0/1 (SW2)
-show aaa servers
+
+! Switch1:
+ping 192.168.10.198
+show dot1x interface fa0/4
+show dot1x all
+
+! Switch2:
+ping 192.168.10.198
+show dot1x interface fa0/1
+show dot1x all
 ```
 * Esperado: Switch pinga RADIUS, Port Status=Authorized, PAE=Authenticator, PC renova DHCP após 802.1x
 
