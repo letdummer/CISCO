@@ -474,11 +474,18 @@ SWL3(config-vlan)# exit
 ### 6.1 — Descobrir o MAC do Server0 (pré-requisito)
 
 > Execute **depois** de o `Server0` ter IP configurado e conectividade (pós-Tópico 7 ou após ping do Server0 ao gateway).
+>
+> **⚠️ No Packet Tracer 2960:** o comando `show mac address-table dynamic interface ...` **não existe**. Use a sintaxe abaixo.
+>
+> **Passo obrigatório:** o Server0 **precisa ter enviado tráfego** (ex: `ping 192.168.10.193`) para o MAC aparecer na tabela.
 
 ```cisco
-! No Switch0
-Switch0# show mac address-table dynamic interface FastEthernet 0/2
+! No Switch0 — comando correto para Packet Tracer 2960
+Switch0# show mac address-table interface FastEthernet 0/2
 ```
+* Se a tabela estiver vazia (sem linhas), **gere tráfego no Server0 primeiro**:
+  1. Server0 → Desktop → Command Prompt → `ping 192.168.10.193`
+  2. Volte ao Switch0 e repita o comando acima
 * Anote o MAC do `Server0` (exemplo: `0001.64aa.bbbb`). Use esse valor no binding estático abaixo.
 
 ---
@@ -869,13 +876,17 @@ show vtp status
 ## 📎 Apêndice — Comando de Binding Estático (Referência Rápida)
 
 ```cisco
-! Sintaxe completa
+! 1. Descobrir MAC do Server0 (Packet Tracer 2960)
+Switch0# show mac address-table interface FastEthernet 0/2
+! Se vazio: Server0 → Desktop → Command Prompt → ping 192.168.10.193 → repita o comando
+
+! 2. Sintaxe completa do binding estático
 ip dhcp snooping binding <MAC> vlan <VLAN_ID> <IP> interface <INTERFACE> expiry infinite
 
-! Exemplo para este laboratório (ajuste o MAC):
+! 3. Exemplo para este laboratório (ajuste o MAC real):
 Switch0(config)# ip dhcp snooping binding 0001.64aa.bbbb vlan 30 192.168.10.198 interface FastEthernet 0/2 expiry infinite
 
-! Verificação
+! 4. Verificação
 Switch0# show ip dhcp snooping binding
 ```
 * A entrada deve aparecer com **Type = `static`** e **Lease = `infinite`**.
