@@ -107,8 +107,11 @@ show interfaces fa0/3 switchport   ! (SWL3) / fa0/1 (SW0) / fa0/1-3 (SW1) / fa0/
 
 ## 2. VTP
 
+> **Recomendado no Packet Tracer:** `vtp version 2` em todos os switches
+
 **SWL3 (Server):**
 ```cisco
+vtp version 2
 vtp mode server
 vtp domain cinel.local
 vtp password cinel
@@ -120,6 +123,7 @@ vlan 40; name Native
 
 **Switch0/1/2 (Clients):**
 ```cisco
+vtp version 2
 vtp mode client
 vtp domain cinel.local
 vtp password cinel
@@ -353,13 +357,15 @@ show ip arp inspection statistics
 **DNS:** ON → A Record `cinel.local` → 192.168.10.198
 
 **AAA/RADIUS:** ON
-| Client | IP | Secret | Type |
-|--------|-----|--------|------|
-| Switch0 | 192.168.10.194 | cinel | Radius |
-| Switch1 | 192.168.10.195 | cinel | Radius |
-| Switch2 | 192.168.10.196 | cinel | Radius |
+> No Packet Tracer, adicione **3 clientes RADIUS separados** em *Network Configuration*:
+| Client (IP) | Secret | Type |
+|-------------|--------|------|
+| 192.168.10.194 | cinel | Radius |
+| 192.168.10.195 | cinel | Radius |
+| 192.168.10.196 | cinel | Radius |
 
 **Users:** pc0/cinel, pc1/cinel, pc2/cinel
+> ⚠️ **Usar minúsculas** nos usernames (pc0, pc1, pc2) — o RADIUS diferencia maiúsculas/minúsculas.
 
 **Verificar (no Server0 e PCs):**
 ```cisco
@@ -391,7 +397,7 @@ aaa authentication dot1x default group radius
 dot1x system-auth-control
 
 int fa0/3
- authentication port-control auto
+ dot1x port-control auto
  dot1x pae authenticator
 exit
 ```
@@ -410,7 +416,7 @@ aaa authentication dot1x default group radius
 dot1x system-auth-control
 
 int fa0/4
- authentication port-control auto
+ dot1x port-control auto
  dot1x pae authenticator
 exit
 ```
@@ -429,7 +435,7 @@ aaa authentication dot1x default group radius
 dot1x system-auth-control
 
 int fa0/1
- authentication port-control auto
+ dot1x port-control auto
  dot1x pae authenticator
 exit
 ```
@@ -440,6 +446,13 @@ exit
 | PC0 | pc0 | cinel |
 | PC1 | pc1 | cinel |
 | PC2 | pc2 | cinel |
+
+> ⚠️ **Ordem crítica no Packet Tracer:**
+> 1. Configure 802.1x nos switches (acima)
+> 2. Configure supplicants nos PCs (aba Config > FastEthernet0 > 802.1X > MD5)
+> 3. **Só então** faça `ipconfig /renew` nos PCs
+> 
+> Se inverter a ordem, a porta fica laranja (Unauthorized) e DHCP falha.
 
 **Verificar (em cada switch):**
 ```cisco
@@ -492,7 +505,7 @@ aaa new-model
 aaa authentication login SSH_LOCAL local
 aaa authorization exec default local
 crypto key generate rsa
- 2048
+! Quando solicitado: "How many bits in the modulus [512]: 2048"
 ip ssh version 2
 line vty 0 4
  login authentication SSH_LOCAL
