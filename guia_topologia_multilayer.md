@@ -350,16 +350,25 @@ show ip arp inspection statistics
 
 **Configuração via GUI do Packet Tracer (Services tab):**
 
-**DNS:** ON → A Record `cinel.local` → 192.168.10.198
+**1) DNS:** ON → A Record `cinel.local` → 192.168.10.198
 
-**AAA/RADIUS:** ON
+**2)No Server:**
+
+`Services -> PRP -> Enable`
+
+**3) AAA/RADIUS:** ON
 | Client | IP | Secret | Type |
 |--------|-----|--------|------|
 | Switch0 | 192.168.10.194 | cinel | Radius |
 | Switch1 | 192.168.10.195 | cinel | Radius |
 | Switch2 | 192.168.10.196 | cinel | Radius |
 
-**Users:** pc0/cinel, pc1/cinel, pc2/cinel
+**4) Users:** pc0/cinel, pc1/cinel, pc2/cinel
+
+**5) Nos PCs:**
+
+`Desktop -> IP Configuration -> 802.1x`
+
 
 **Verificar (no Server0 e PCs):**
 ```cisco
